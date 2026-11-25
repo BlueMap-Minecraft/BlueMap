@@ -30,54 +30,79 @@ import org.jetbrains.annotations.Nullable;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.net.InetAddress;
-import java.net.URLDecoder;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
+import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Getter
 @Setter
-@RequiredArgsConstructor
 public class HttpRequest implements HttpHeaderCarrier {
 
     private @NonNull InetAddress source;
+    private @NonNull String version;
     private @NonNull String method;
-    private @NonNull String path;
-    private @NonNull @Singular Map<String, String> queryParams = new LinkedHashMap<>();
-    private @NonNull String version = "HTTP/1.1";
-    private @NonNull @Singular Map<String, HttpHeader> headers = new LinkedHashMap<>();
+
+    @Setter(AccessLevel.NONE) @Getter(AccessLevel.NONE)
+    private @NonNull URI address;
+
+    private final @NonNull Map<String, HttpHeader> headers = new LinkedHashMap<>();
     private byte @NonNull [] body = new byte[0];
 
-    public String getQueryParam(String key) {
-        return queryParams.get(key);
+    public HttpRequest(@NonNull InetAddress source, @NonNull String method, @NonNull String address, @NonNull String version) {
+        this.source = source;
+        this.method = method;
+        this.address = parse(address);
+        this.version = version;
+    }
+
+    public String getPath() {
+        return address.getPath();
+    }
+
+    public String getRawPath() {
+        return address.getRawPath();
+    }
+
+    public void setRawPath(String rawPath) {
+        this.address = parse(rawPath, address.getRawQuery());
     }
 
     public String getRawQueryString() {
-        return queryParams.entrySet().stream()
-                .map(e -> e.getValue().isEmpty() ? e.getKey() :
-                        URLEncoder.encode(e.getKey(), StandardCharsets.UTF_8)
-                                + "="
-                                + URLEncoder.encode(e.getValue(), StandardCharsets.UTF_8)
-                )
-                .collect(Collectors.joining("&"));
-    }
-
-    public void setRawQueryString(@Nullable String rawQueryString) {
-        queryParams.clear();
-        if (rawQueryString == null) return;
-        for (String param : rawQueryString.split("&")){
-            if (param.isEmpty()) continue;
-            String[] kv = param.split("=", 2);
-            String key = URLDecoder.decode(kv[0], StandardCharsets.UTF_8);
-            String value = kv.length > 1 ? URLDecoder.decode(kv[1], StandardCharsets.UTF_8) : "";
-            queryParams.put(key, value);
-        }
+        String rawQuery = address.getRawQuery();
+        return rawQuery == null ? "" : rawQuery;
     }
 
     public InputStream getBodyStream() {
         return new ByteArrayInputStream(body);
+    }
+
+    private static URI parse(String rawPath, @Nullable String rawQuery) throws IllegalArgumentException {
+        validatePath(rawPath);
+        return URI.create(collapseLeadingSlashes(rawPath) + (rawQuery != null ? "?" + rawQuery : ""));
+    }
+
+    private static URI parse(String address) throws IllegalArgumentException {
+        URI uri = URI.create(collapseLeadingSlashes(address));
+        if (uri.isOpaque()) throw new IllegalArgumentException("uri is opaque");
+
+        String rawPath = uri.getRawPath();
+        if (rawPath == null) throw new IllegalArgumentException("uri has no path");
+        if (rawPath.isEmpty()) rawPath = "/";
+
+        return parse(rawPath, uri.getRawQuery());
+    }
+
+    private static String collapseLeadingSlashes(String string) {
+        if (!string.startsWith("/")) return string;
+        int start = 0;
+        while (start < string.length() && string.charAt(start) == '/') start++;
+        return "/" + string.substring(start);
+    }
+
+    public static void validatePath(String path) throws IllegalArgumentException {
+        if (!path.startsWith("/")) throw new IllegalArgumentException("path is not absolute");
+        if (path.indexOf('?') >= 0) throw new IllegalArgumentException("path contains query parameters");
+        if (path.indexOf('#') >= 0) throw new IllegalArgumentException("path contains fragment identifier");
     }
 
 }

@@ -63,9 +63,9 @@ public class LoggingRequestHandler implements HttpRequestHandler {
         }
 
         String method = request.getMethod();
-        String path = request.getPath();
+        String path = request.getRawPath();
         String queryString = request.getRawQueryString();
-        String address = queryString == null ? path : path + "?" + queryString;
+        String address = queryString.isEmpty() ? path : path + "?" + queryString;
         String version = request.getVersion();
 
         // run request
@@ -79,10 +79,10 @@ public class LoggingRequestHandler implements HttpRequestHandler {
         // format log message
         String log = String.format(this.format,
                 source,
-                xffSource,
-                method,
-                address,
-                version,
+                escapeControlCharacters(xffSource),
+                escapeControlCharacters(method),
+                escapeControlCharacters(address),
+                escapeControlCharacters(version),
                 statusCode,
                 statusMessage
         );
@@ -101,6 +101,25 @@ public class LoggingRequestHandler implements HttpRequestHandler {
     @Override
     public void close() {
         delegate.close();
+    }
+
+    private static String escapeControlCharacters(String s) {
+        StringBuilder sb = null;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (Character.isISOControl(c)) {
+                if (sb == null) sb = new StringBuilder(s.length() + 16).append(s, 0, i);
+                switch (c) {
+                    case '\r' -> sb.append("\\r");
+                    case '\n' -> sb.append("\\n");
+                    case '\t' -> sb.append("\\t");
+                    default -> sb.append(String.format("\\u%04x", (int) c));
+                }
+            } else if (sb != null) {
+                sb.append(c);
+            }
+        }
+        return sb == null ? s : sb.toString();
     }
 
 }

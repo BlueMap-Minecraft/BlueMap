@@ -65,7 +65,6 @@ public class FileRequestHandler implements HttpRequestHandler {
 
     private HttpResponse generateResponse(HttpRequest request) throws IOException {
         String path = request.getPath();
-        if (path == null) return new HttpResponse(HttpStatusCode.BAD_REQUEST);
 
         // normalize path
         if (path.startsWith("/")) path = path.substring(1);
@@ -84,9 +83,11 @@ public class FileRequestHandler implements HttpRequestHandler {
         }
 
         // redirect to have correct relative paths
-        if (Files.isDirectory(filePath) && !request.getPath().endsWith("/")) {
+        String rawPath = request.getRawPath();
+        if (Files.isDirectory(filePath) && !rawPath.endsWith("/")) {
             HttpResponse response = new HttpResponse(HttpStatusCode.SEE_OTHER);
-            response.setHeader("Location", "/" + path + "/" + (request.getRawQueryString().isEmpty() ? "" : "?" + request.getRawQueryString()));
+            String query = request.getRawQueryString();
+            response.setHeader("Location", rawPath + "/" + (query.isEmpty() ? "" : "?" + query));
             return response;
         }
 

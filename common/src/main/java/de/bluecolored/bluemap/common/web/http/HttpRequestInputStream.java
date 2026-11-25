@@ -24,11 +24,11 @@
  */
 package de.bluecolored.bluemap.common.web.http;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.*;
 import java.net.InetAddress;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -52,22 +52,7 @@ public class HttpRequestInputStream implements Closeable {
     }
 
     public @Nullable HttpRequest read() throws IOException {
-
-        String requestLine;
-        requestLine = readLine();
-
-        Matcher m = REQUEST_PATTERN.matcher(requestLine);
-        if (!m.find()) throw new IOException("Invalid HTTP Request: Request-Pattern not matching '%s'".formatted(requestLine));
-
-        URI address = URI.create(m.group(2));
-
-        HttpRequest request = new HttpRequest(
-                source,
-                m.group(1),
-                address.getPath()
-        );
-        request.setVersion(m.group(3));
-        request.setRawQueryString(address.getRawQuery());
+        HttpRequest request = readRequest();
 
         // headers
         while (true) {
@@ -102,15 +87,32 @@ public class HttpRequestInputStream implements Closeable {
         return request;
     }
 
-    private String readLine() throws IOException {
+    private @NotNull HttpRequest readRequest() throws IOException {
+        String requestLine = readLine();
 
+        Matcher m = REQUEST_PATTERN.matcher(requestLine);
+        if (!m.matches()) throw new IOException("Invalid HTTP Request: Request-Pattern not matching '%s'".formatted(requestLine));
+
+        try {
+            return new HttpRequest(
+                    source,
+                    m.group(1),
+                    m.group(2),
+                    m.group(3)
+            );
+        } catch (IllegalArgumentException ex) {
+            throw new IOException("Invalid HTTP Request: Invalid request address '%s'".formatted(requestLine), ex);
+        }
+    }
+
+    private String readLine() throws IOException {
         StringBuilder stringBuilder = new StringBuilder();
         do {
             if (reader.read(charBuffer, 0, 1) == -1) throw new EOFException();
             stringBuilder.append(charBuffer, 0, 1);
         } while (charBuffer[0] != '\n');
 
-        return stringBuilder.toString();
+        return stringBuilder.toString().trim();
     }
 
     private byte[] readChunkedBody() throws IOException {
@@ -118,7 +120,7 @@ public class HttpRequestInputStream implements Closeable {
 
         while (true) {
             String prefix = readLine();
-            int size = Integer.valueOf(prefix.trim(), 16);
+            int size = Integer.valueOf(prefix, 16);
             if (size < 0 || size > MAX_CHUNK_SIZE) throw new IOException("Invalid HTTP Request: Chunked body size is out of range");
             if (size > byteBuffer.length) byteBuffer = new byte[size];
             size = in.readNBytes(byteBuffer, 0, size);

@@ -67,10 +67,10 @@ public class MapRequestHandler extends RoutingRequestHandler implements Closeabl
             @Nullable Supplier<String> liveMarkerDataSupplier,
             boolean useSSE
     ) {
-        register(".*", new MapStorageRequestHandler(mapStorage));
+        mount("/", new MapStorageRequestHandler(mapStorage));
 
         if (useSSE) {
-            register("live/sse", "", _ -> {
+            route("/live/sse", _ -> {
                 HttpResponse response = new HttpResponse(HttpStatusCode.OK);
                 response.setHeader("Content-Type", "text/event-stream");
                 response.setHeader("Cache-Control", "no-store");
@@ -90,13 +90,13 @@ public class MapRequestHandler extends RoutingRequestHandler implements Closeabl
         if (liveMarkerDataSupplier != null) {
             this.markerDataBroadcaster = new LiveDataSupplierBroadcaster<>(liveMarkerDataSupplier, 10000);
             if (useSSE) registerSseCallback(this.markerDataBroadcaster, this::onMarkerUpdate);
-            register("live/markers\\.json", "", new JsonDataRequestHandler(this.markerDataBroadcaster));
+            route("/live/markers.json", new JsonDataRequestHandler(this.markerDataBroadcaster));
         }
 
         if (livePlayersDataSupplier != null) {
             this.playerDataBroadcaster = new LiveDataSupplierBroadcaster<>(livePlayersDataSupplier, 1000);
             if (useSSE) registerSseCallback(this.playerDataBroadcaster, this::onPlayerUpdate);
-            register("live/players\\.json", "", new JsonDataRequestHandler(this.playerDataBroadcaster));
+            route("/live/players.json", new JsonDataRequestHandler(this.playerDataBroadcaster));
         }
     }
 

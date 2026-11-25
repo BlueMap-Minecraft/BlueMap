@@ -28,83 +28,132 @@ import de.bluecolored.bluemap.common.web.http.HttpRequest;
 import de.bluecolored.bluemap.common.web.http.HttpRequestHandler;
 import de.bluecolored.bluemap.common.web.http.HttpResponse;
 import de.bluecolored.bluemap.common.web.http.HttpStatusCode;
-import lombok.AllArgsConstructor;
+import de.bluecolored.bluemap.core.logger.Logger;
 import lombok.Getter;
-import lombok.NonNull;
-import lombok.Setter;
-import org.intellij.lang.annotations.Language;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.Deque;
-import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
-@Getter
+/**
+ * Routes requests to other handlers based on their raw (still percent-encoded) path.<br>
+ * <br>
+ * There are three kinds of routes, checked in this order:
+ * <ol>
+ *     <li><b>Exact routes</b> ({@link #route(String, HttpRequestHandler)}): match exactly one path.</li>
+ *     <li><b>Pattern routes</b> ({@link #route(Pattern, String, HttpRequestHandler)}): match a regex against the path, in registration order.</li>
+ *     <li><b>Mounts</b> ({@link #mount(String, HttpRequestHandler)}): match a path-prefix, the longest prefix wins. The handler receives the remainder of the path.</li>
+ * </ol>
+ */
 public class RoutingRequestHandler implements HttpRequestHandler {
 
-    private final Deque<Route> routes;
+    private final Map<String, HttpRequestHandler> routes = new ConcurrentHashMap<>();
+    private final List<PatternRoute> patternRoutes = new CopyOnWriteArrayList<>();
+    private final Map<String, HttpRequestHandler> mounts = new ConcurrentHashMap<>();
 
-    public RoutingRequestHandler() {
-        this.routes = new ConcurrentLinkedDeque<>();
+    /**
+     * Handles exactly the given path
+     */
+    public void route(String rawPath, HttpRequestHandler handler) {
+        HttpRequest.validatePath(rawPath);
+        routes.put(rawPath, handler);
     }
 
-    public void register(@Language("RegExp") String pattern, HttpRequestHandler handler) {
-        register(Pattern.compile(pattern), handler);
+    /**
+     * Handles paths that match the given pattern
+     */
+    public void route(Pattern pattern, HttpRequestHandler handler) {
+        route(pattern, "$0", handler);
     }
 
-    public void register(@Language("RegExp") String pattern, String replacementRoute, HttpRequestHandler handler) {
-        register(Pattern.compile(pattern), replacementRoute, handler);
+    /**
+     * Handles paths that match the given pattern.<br>
+     * The replacement-path is used in the request the handler receives (supports $0,$1,... placeholders for pattern groups)
+     */
+    public void route(Pattern pattern, String replacement, HttpRequestHandler handler) {
+        if (!replacement.startsWith("/") && !replacement.startsWith("$"))
+            throw new IllegalArgumentException("Replacement can never produce an absolute path: '%s'".formatted(replacement));
+        patternRoutes.add(new PatternRoute(pattern, replacement, handler));
     }
 
-    public void register(Pattern pattern, HttpRequestHandler handler) {
-        this.routes.addFirst(new Route(pattern, handler));
-    }
-
-    public void register(Pattern pattern, String replacementRoute, HttpRequestHandler handler) {
-        this.routes.addFirst(new Route(pattern, replacementRoute, handler));
+    /**
+     * Handles the path-prefix and everything below it.<br>
+     * The remainder of the path (that is not the prefix) is used in the request the handler receives.
+     */
+    public void mount(String rawPrefix, HttpRequestHandler handler) {
+        if (rawPrefix.equals("/")) rawPrefix = "";
+        if (!rawPrefix.isEmpty()) {
+            HttpRequest.validatePath(rawPrefix);
+            if (rawPrefix.endsWith("/"))
+                throw new IllegalArgumentException("Mount prefix must not end with '/': '%s'".formatted(rawPrefix));
+        }
+        mounts.put(rawPrefix, handler);
     }
 
     @Override
     public HttpResponse handle(HttpRequest request) {
-        String path = request.getPath();
-        if (path == null) return new HttpResponse(HttpStatusCode.BAD_REQUEST);
+        String path = request.getRawPath();
 
-        // normalize path
-        if (path.startsWith("/")) path = path.substring(1);
-        if (path.isEmpty()) path = "/";
+        // exact routes
+        HttpRequestHandler handler = routes.get(path);
+        if (handler != null) return handler.handle(request);
 
-        for (Route route : routes) {
-            Matcher matcher = route.getRoutePattern().matcher(path);
-            if (matcher.matches()) {
-                request.setPath(matcher.replaceFirst(route.getReplacementRoute()));
-                return route.getHandler().handle(request);
+        // pattern routes
+        for (PatternRoute route : patternRoutes) {
+            Matcher matcher = route.pattern().matcher(path);
+            if (!matcher.matches()) continue;
+
+            try {
+                request.setRawPath(matcher.replaceFirst(route.replacement()));
+            } catch (IllegalArgumentException ex) {
+                Logger.global.logError("Route '%s' produced an invalid path for '%s'".formatted(route.pattern(), path), ex);
+                return new HttpResponse(HttpStatusCode.INTERNAL_SERVER_ERROR);
             }
+
+            //noinspection resource
+            return route.handler().handle(request);
         }
 
-        return new HttpResponse(HttpStatusCode.BAD_REQUEST);
+        // mount prefix
+        for (String prefix = path; prefix != null; prefix = parentPath(prefix)) {
+            handler = mounts.get(prefix);
+            if (handler == null) continue;
+
+            String remainder = path.substring(prefix.length());
+            request.setRawPath(remainder.isEmpty() ? "/" : remainder);
+            return handler.handle(request);
+        }
+
+        return new HttpResponse(HttpStatusCode.NOT_FOUND);
     }
 
     @Override
     public void close() {
-        routes.stream()
-                .map(Route::getHandler)
+        Stream.of(
+                routes.values().stream(),
+                patternRoutes.stream().map(PatternRoute::handler),
+                mounts.values().stream()
+        )
+                .flatMap(Function.identity())
+                .distinct()
                 .forEach(HttpRequestHandler::close);
     }
 
-    @AllArgsConstructor
-    @Getter @Setter
-    public static class Route {
-
-        private @NonNull Pattern routePattern;
-        private @NonNull String replacementRoute;
-        private @NonNull HttpRequestHandler handler;
-
-        public Route(@NonNull Pattern routePattern, @NonNull HttpRequestHandler handler) {
-            this.routePattern = routePattern;
-            this.replacementRoute = "$0";
-            this.handler = handler;
-        }
-
+    private @Nullable String parentPath(String path) {
+        if (path.isEmpty()) return null;
+        return path.substring(0, path.lastIndexOf('/'));
     }
+
+    private record PatternRoute(
+            Pattern pattern,
+            String replacement,
+            HttpRequestHandler handler
+    ) {}
 
 }

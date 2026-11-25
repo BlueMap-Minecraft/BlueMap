@@ -86,7 +86,6 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Pattern;
 
 @Getter
 public class Plugin implements ServerEventListener {
@@ -221,7 +220,7 @@ public class Plugin implements ServerEventListener {
                     this.webRequestHandler = new RoutingRequestHandler();
 
                     // default route
-                    webRequestHandler.register(".*", new FileRequestHandler(webroot));
+                    webRequestHandler.mount("/", new FileRequestHandler(webroot));
 
                     // map route
                     for (var mapConfigEntry : configManager.getMapConfigs().entrySet()) {
@@ -242,11 +241,7 @@ public class Plugin implements ServerEventListener {
                             mapRequestHandler = new MapRequestHandler(storage.map(id));
                         }
 
-                        webRequestHandler.register(
-                                "maps/" + Pattern.quote(id) + "/(.*)",
-                                "$1",
-                                mapRequestHandler
-                        );
+                        webRequestHandler.mount("/maps/" + id, mapRequestHandler);
                     }
 
                     // create web-logger
