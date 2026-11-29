@@ -27,7 +27,6 @@ package de.bluecolored.bluemap.core.world.mca.data;
 import com.flowpowered.math.vector.Vector3i;
 import de.bluecolored.bluemap.core.resources.pack.datapack.DataPack;
 import de.bluecolored.bluemap.core.util.Key;
-import de.bluecolored.bluemap.core.world.DimensionType;
 import de.bluecolored.bluenbt.NBTName;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;

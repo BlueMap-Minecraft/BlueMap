@@ -27,7 +27,6 @@ package de.bluecolored.bluemap.common.addons;
 import de.bluecolored.bluemap.common.config.ConfigurationException;
 import de.bluecolored.bluemap.core.BlueMap;
 import de.bluecolored.bluemap.core.logger.Logger;
-import lombok.Singular;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;

@@ -25,7 +25,6 @@
 package de.bluecolored.bluemap.core.world.mca.data;
 
 import com.flowpowered.math.vector.Vector2f;
-import com.flowpowered.math.vector.Vector3d;
 import de.bluecolored.bluenbt.NBTReader;
 import de.bluecolored.bluenbt.TagType;
 import de.bluecolored.bluenbt.TypeDeserializer;

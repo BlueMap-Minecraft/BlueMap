@@ -36,7 +36,6 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.permissions.Permissions;
 
-import java.util.Objects;
 import java.util.Optional;
 
 public class ForgeCommandSource implements CommandSource {

@@ -25,8 +25,6 @@
 package de.bluecolored.bluemap.core.resources.adapter;
 
 import com.flowpowered.math.vector.Vector4d;
-import com.flowpowered.math.vector.Vector4f;
-import com.flowpowered.math.vector.Vector4i;
 import com.google.gson.TypeAdapter;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;

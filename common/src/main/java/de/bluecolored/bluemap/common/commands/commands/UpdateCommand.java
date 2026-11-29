@@ -33,7 +33,6 @@ import de.bluecolored.bluemap.common.commands.WithPosition;
 import de.bluecolored.bluemap.common.commands.WithWorld;
 import de.bluecolored.bluemap.common.plugin.Plugin;
 import de.bluecolored.bluemap.common.rendermanager.MapUpdatePreparationTask;
-import de.bluecolored.bluemap.common.rendermanager.MapUpdateTask;
 import de.bluecolored.bluemap.common.rendermanager.RenderTask;
 import de.bluecolored.bluemap.common.rendermanager.TileUpdateStrategy;
 import de.bluecolored.bluemap.common.serverinterface.CommandSource;

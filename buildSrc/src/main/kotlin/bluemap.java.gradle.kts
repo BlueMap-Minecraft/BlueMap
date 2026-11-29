@@ -59,5 +59,7 @@ spotless {
         licenseHeaderFile(rootProject.file("LICENSE_HEADER"))
         leadingTabsToSpaces(4)
         trimTrailingWhitespace()
+        removeUnusedImports()
+        endWithNewline()
     }
 }

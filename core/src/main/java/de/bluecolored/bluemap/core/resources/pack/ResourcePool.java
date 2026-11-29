@@ -30,7 +30,6 @@ import de.bluecolored.bluemap.core.util.Key;
 import java.io.IOException;
 import java.util.*;
 import java.util.function.BinaryOperator;
-import java.util.function.Function;
 
 public class ResourcePool<T> {
 

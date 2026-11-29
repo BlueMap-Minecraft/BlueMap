@@ -25,13 +25,10 @@
 package de.bluecolored.bluemap.common.rendermanager.serialization;
 
 import com.flowpowered.math.vector.Vector2i;
-import de.bluecolored.bluemap.common.BlueMapService;
-import de.bluecolored.bluemap.core.map.BmMap;
 import de.bluecolored.bluenbt.NBTReader;
 import de.bluecolored.bluenbt.NBTWriter;
 import de.bluecolored.bluenbt.TagType;
 import de.bluecolored.bluenbt.TypeAdapter;
-import lombok.RequiredArgsConstructor;
 
 import java.io.IOException;
 

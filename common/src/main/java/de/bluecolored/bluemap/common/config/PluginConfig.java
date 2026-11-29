@@ -27,7 +27,6 @@ package de.bluecolored.bluemap.common.config;
 import lombok.Getter;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 

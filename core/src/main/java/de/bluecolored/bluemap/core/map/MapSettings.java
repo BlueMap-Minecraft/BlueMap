@@ -26,7 +26,6 @@ package de.bluecolored.bluemap.core.map;
 
 import com.flowpowered.math.vector.Vector2i;
 import de.bluecolored.bluemap.core.map.hires.RenderSettings;
-import org.jetbrains.annotations.Nullable;
 
 public interface MapSettings extends RenderSettings {
 

@@ -28,7 +28,6 @@ import de.bluecolored.bluemap.core.resources.pack.PackExtension;
 import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.world.BlockProperties;
 import de.bluecolored.bluemap.core.world.BlockState;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.Set;
 

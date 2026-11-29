@@ -24,7 +24,6 @@
  */
 package de.bluecolored.bluemap.core.util.math;
 
-import com.flowpowered.math.GenericMath;
 import com.flowpowered.math.TrigMath;
 
 public class VectorM2f {

@@ -25,7 +25,6 @@
 package de.bluecolored.bluemap.core.resources.pack.resourcepack.blockstate;
 
 import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.Nullable;
 

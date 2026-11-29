@@ -29,7 +29,6 @@ import de.bluecolored.bluemap.common.web.http.HttpRequestHandler;
 import de.bluecolored.bluemap.common.web.http.HttpResponse;
 import de.bluecolored.bluemap.common.web.http.HttpStatusCode;
 import de.bluecolored.bluemap.core.logger.Logger;
-import lombok.Getter;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;

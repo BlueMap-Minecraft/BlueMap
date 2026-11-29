@@ -35,7 +35,6 @@ import net.kyori.adventure.text.Component;
 
 import static de.bluecolored.bluemap.common.commands.TextFormat.*;
 import static net.kyori.adventure.text.Component.empty;
-import static net.kyori.adventure.text.Component.text;
 
 @Getter
 @RequiredArgsConstructor

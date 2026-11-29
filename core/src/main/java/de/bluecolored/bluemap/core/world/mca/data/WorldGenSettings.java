@@ -24,10 +24,7 @@
  */
 package de.bluecolored.bluemap.core.world.mca.data;
 
-import de.bluecolored.bluemap.core.world.DimensionType;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 
 import java.util.HashMap;
 import java.util.Map;

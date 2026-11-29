@@ -37,5 +37,3 @@ public interface SerializableRenderTask<T extends SerializableRenderTask<T, D>, 
     }
 
 }
-
-
