@@ -24,6 +24,8 @@
  */
 package de.bluecolored.bluemap.core.util.stream;
 
+import lombok.Getter;
+import lombok.Setter;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -31,6 +33,7 @@ import java.io.OutputStream;
 
 public class CountingOutputStream extends DelegateOutputStream {
 
+    @Getter @Setter
     private long count;
 
     public CountingOutputStream(OutputStream out) {
@@ -58,10 +61,6 @@ public class CountingOutputStream extends DelegateOutputStream {
     public void write(byte @NotNull [] b, int off, int len) throws IOException {
         out.write(b, off, len);
         count += len;
-    }
-
-    public long getCount() {
-        return count;
     }
 
     @Override

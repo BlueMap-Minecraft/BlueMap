@@ -24,6 +24,7 @@
  */
 package de.bluecolored.bluemap.common.web.http;
 
+import de.bluecolored.bluemap.core.logger.Logger;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -31,12 +32,19 @@ import java.io.IOException;
 import java.nio.channels.SocketChannel;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class HttpServer extends Server {
 
+    private static final int MAX_CONNECTIONS = 5000;
+    private static final int READ_TIMEOUT = (int) TimeUnit.SECONDS.toMillis(60);
+
     @Getter @Setter
     private HttpRequestHandler requestHandler;
-    private ExecutorService executor;
+    private final ExecutorService executor;
+
+    private final AtomicInteger activeConnections = new AtomicInteger();
 
     public HttpServer(String name, HttpRequestHandler requestHandler, ExecutorService executor) throws IOException {
         super(name);
@@ -50,9 +58,28 @@ public class HttpServer extends Server {
 
     @Override
     public void handleConnection(SocketChannel connection) throws IOException {
-        connection.socket().setSoTimeout(600000); // set a 10-min max idle timeout
-        connection.socket().setTcpNoDelay(true);
-        executor.execute(new HttpConnection(connection.socket(), requestHandler));
+        if (activeConnections.incrementAndGet() > MAX_CONNECTIONS) {
+            activeConnections.decrementAndGet();
+            Logger.global.logDebug("Rejected connection: too many open connections");
+            connection.close();
+            return;
+        }
+
+        try {
+            connection.socket().setSoTimeout(READ_TIMEOUT);
+            connection.socket().setTcpNoDelay(true);
+            HttpConnection httpConnection = new HttpConnection(connection.socket(), requestHandler);
+            executor.execute(() -> {
+                try {
+                    httpConnection.run();
+                } finally {
+                    activeConnections.decrementAndGet();
+                }
+            });
+        } catch (IOException | RuntimeException ex) {
+            activeConnections.decrementAndGet();
+            throw ex;
+        }
     }
 
 }

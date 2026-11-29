@@ -24,10 +24,14 @@
  */
 package de.bluecolored.bluemap.common.web.http;
 
-import lombok.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NonNull;
+import lombok.Setter;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.ByteArrayInputStream;
+import java.io.Closeable;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.URI;
@@ -36,7 +40,7 @@ import java.util.Map;
 
 @Getter
 @Setter
-public class HttpRequest implements HttpHeaderCarrier {
+public class HttpRequest implements Closeable, HttpHeaderCarrier {
 
     private @NonNull InetAddress source;
     private @NonNull String version;
@@ -46,7 +50,10 @@ public class HttpRequest implements HttpHeaderCarrier {
     private @NonNull URI address;
 
     private final @NonNull Map<String, HttpHeader> headers = new LinkedHashMap<>();
-    private byte @NonNull [] body = new byte[0];
+    private @Nullable InputStream body = null;
+
+    @Setter(AccessLevel.NONE)
+    private boolean closed = false;
 
     public HttpRequest(@NonNull InetAddress source, @NonNull String method, @NonNull String address, @NonNull String version) {
         this.source = source;
@@ -70,10 +77,6 @@ public class HttpRequest implements HttpHeaderCarrier {
     public String getRawQueryString() {
         String rawQuery = address.getRawQuery();
         return rawQuery == null ? "" : rawQuery;
-    }
-
-    public InputStream getBodyStream() {
-        return new ByteArrayInputStream(body);
     }
 
     private static URI parse(String rawPath, @Nullable String rawQuery) throws IllegalArgumentException {
@@ -103,6 +106,13 @@ public class HttpRequest implements HttpHeaderCarrier {
         if (!path.startsWith("/")) throw new IllegalArgumentException("path is not absolute");
         if (path.indexOf('?') >= 0) throw new IllegalArgumentException("path contains query parameters");
         if (path.indexOf('#') >= 0) throw new IllegalArgumentException("path contains fragment identifier");
+    }
+
+    @Override
+    public void close() throws IOException {
+        if (closed) return;
+        closed = true;
+        if (body != null) body.close();
     }
 
 }

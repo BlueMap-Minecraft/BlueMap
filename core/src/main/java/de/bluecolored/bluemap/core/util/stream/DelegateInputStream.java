@@ -59,17 +59,17 @@ public abstract class DelegateInputStream extends InputStream {
     }
 
     @Override
-    public byte[] readAllBytes() throws IOException {
+    public byte @NotNull [] readAllBytes() throws IOException {
         return in.readAllBytes();
     }
 
     @Override
-    public byte[] readNBytes(int len) throws IOException {
+    public byte @NotNull [] readNBytes(int len) throws IOException {
         return in.readNBytes(len);
     }
 
     @Override
-    public int readNBytes(byte[] b, int off, int len) throws IOException {
+    public int readNBytes(byte @NotNull [] b, int off, int len) throws IOException {
         return in.readNBytes(b, off, len);
     }
 
