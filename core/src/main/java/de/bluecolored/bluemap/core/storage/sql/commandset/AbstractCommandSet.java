@@ -24,12 +24,13 @@
  */
 package de.bluecolored.bluemap.core.storage.sql.commandset;
 
-import com.github.benmanes.caffeine.cache.LoadingCache;
+import com.github.benmanes.caffeine.cache.Cache;
 import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.storage.compression.Compression;
 import de.bluecolored.bluemap.core.storage.sql.Database;
 import de.bluecolored.bluemap.core.util.Caches;
 import de.bluecolored.bluemap.core.util.Key;
+import lombok.SneakyThrows;
 import org.intellij.lang.annotations.Language;
 import org.jetbrains.annotations.Nullable;
 
@@ -37,6 +38,7 @@ import java.io.IOException;
 import java.sql.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 @SuppressWarnings("SqlSourceToSinkFlow")
@@ -50,10 +52,10 @@ public abstract class AbstractCommandSet implements CommandSet {
 
     private final Map<String, String> resolvedStatements = new ConcurrentHashMap<>();
 
-    protected final LoadingCache<String, Integer> mapKeys = Caches.build(this::findOrCreateMapKey);
-    protected final LoadingCache<Compression, Integer> compressionKeys = Caches.build(this::findOrCreateCompressionKey);
-    protected final LoadingCache<Key, Integer> itemStorageKeys = Caches.build(this::findOrCreateItemStorageKey);
-    protected final LoadingCache<Key, Integer> gridStorageKeys = Caches.build(this::findOrCreateGridStorageKey);
+    protected final Cache<String, Integer> mapKeys = Caches.build();
+    protected final Cache<Compression, Integer> compressionKeys = Caches.build();
+    protected final Cache<Key, Integer> itemStorageKeys = Caches.build();
+    protected final Cache<Key, Integer> gridStorageKeys = Caches.build();
 
     protected AbstractCommandSet(Database db, String tablePrefix) {
         if (!isValidTablePrefix(tablePrefix))
@@ -122,9 +124,13 @@ public abstract class AbstractCommandSet implements CommandSet {
 
     @Override
     public void writeItem(String mapId, Key key, Compression compression, byte[] bytes) throws IOException {
-        int mapKey = mapKey(mapId);
-        int storageKey = itemStorageKey(key);
-        int compressionKey = compressionKey(compression);
+        Integer mapKey = mapKey(mapId, true);
+        Integer storageKey = itemStorageKey(key, true);
+        Integer compressionKey = compressionKey(compression, true);
+
+        if (mapKey == null || storageKey == null || compressionKey == null)
+            throw new IOException("Map and/or Storage keys could not be created!");
+
         db.run(connection -> executeUpdate(connection,
                 itemStorageWriteStatement(),
                 mapKey, storageKey, compressionKey,
@@ -137,9 +143,13 @@ public abstract class AbstractCommandSet implements CommandSet {
 
     @Override
     public byte @Nullable [] readItem(String mapId, Key key, Compression compression) throws IOException {
-        int mapKey = mapKey(mapId);
-        int storageKey = itemStorageKey(key);
-        int compressionKey = compressionKey(compression);
+        Integer mapKey = mapKey(mapId, false);
+        Integer storageKey = itemStorageKey(key, false);
+        Integer compressionKey = compressionKey(compression, false);
+
+        if (mapKey == null || storageKey == null || compressionKey == null)
+            return null;
+
         return db.run(connection -> {
             ResultSet result = executeQuery(connection,
                     itemStorageReadStatement(),
@@ -155,8 +165,11 @@ public abstract class AbstractCommandSet implements CommandSet {
 
     @Override
     public void deleteItem(String mapId, Key key) throws IOException {
-        int mapKey = mapKey(mapId);
-        int storageKey = itemStorageKey(key);
+        Integer mapKey = mapKey(mapId, false);
+        Integer storageKey = itemStorageKey(key, false);
+
+        if (mapKey == null || storageKey == null) return;
+
         db.run(connection -> executeUpdate(connection,
                 itemStorageDeleteStatement(),
                 mapKey, storageKey
@@ -168,9 +181,13 @@ public abstract class AbstractCommandSet implements CommandSet {
 
     @Override
     public boolean hasItem(String mapId, Key key, Compression compression) throws IOException {
-        int mapKey = mapKey(mapId);
-        int storageKey = itemStorageKey(key);
-        int compressionKey = compressionKey(compression);
+        Integer mapKey = mapKey(mapId, false);
+        Integer storageKey = itemStorageKey(key, false);
+        Integer compressionKey = compressionKey(compression, false);
+
+        if (mapKey == null || storageKey == null || compressionKey == null)
+            return false;
+
         return db.run(connection -> {
             ResultSet result = executeQuery(connection,
                     itemStorageHasStatement(),
@@ -189,9 +206,13 @@ public abstract class AbstractCommandSet implements CommandSet {
             String mapId, Key key, int x, int z, Compression compression,
             byte[] bytes
     ) throws IOException {
-        int mapKey = mapKey(mapId);
-        int storageKey = gridStorageKey(key);
-        int compressionKey = compressionKey(compression);
+        Integer mapKey = mapKey(mapId, true);
+        Integer storageKey = gridStorageKey(key, true);
+        Integer compressionKey = compressionKey(compression, true);
+
+        if (mapKey == null || storageKey == null || compressionKey == null)
+            throw new IOException("Map and/or Storage keys could not be created!");
+
         db.run(connection -> executeUpdate(connection,
                 gridStorageWriteStatement(),
                 mapKey, storageKey, x, z, compressionKey,
@@ -206,9 +227,13 @@ public abstract class AbstractCommandSet implements CommandSet {
     public byte @Nullable [] readGridItem(
             String mapId, Key key, int x, int z, Compression compression
     ) throws IOException {
-        int mapKey = mapKey(mapId);
-        int storageKey = gridStorageKey(key);
-        int compressionKey = compressionKey(compression);
+        Integer mapKey = mapKey(mapId, false);
+        Integer storageKey = gridStorageKey(key, false);
+        Integer compressionKey = compressionKey(compression, false);
+
+        if (mapKey == null || storageKey == null || compressionKey == null)
+            return null;
+
         return db.run(connection -> {
             ResultSet result = executeQuery(connection,
                     gridStorageReadStatement(),
@@ -226,8 +251,11 @@ public abstract class AbstractCommandSet implements CommandSet {
     public void deleteGridItem(
             String mapId, Key key, int x, int z
     ) throws IOException {
-        int mapKey = mapKey(mapId);
-        int storageKey = gridStorageKey(key);
+        Integer mapKey = mapKey(mapId, false);
+        Integer storageKey = gridStorageKey(key, false);
+
+        if (mapKey == null || storageKey == null) return;
+
         db.run(connection -> executeUpdate(connection,
                 gridStorageDeleteStatement(),
                 mapKey, storageKey, x, z
@@ -241,9 +269,13 @@ public abstract class AbstractCommandSet implements CommandSet {
     public boolean hasGridItem(
             String mapId, Key key, int x, int z, Compression compression
     ) throws IOException {
-        int mapKey = mapKey(mapId);
-        int storageKey = gridStorageKey(key);
-        int compressionKey = compressionKey(compression);
+        Integer mapKey = mapKey(mapId, false);
+        Integer storageKey = gridStorageKey(key, false);
+        Integer compressionKey = compressionKey(compression, false);
+
+        if (mapKey == null || storageKey == null || compressionKey == null)
+            return false;
+
         return db.run(connection -> {
             ResultSet result = executeQuery(connection,
                     gridStorageHasStatement(),
@@ -262,9 +294,13 @@ public abstract class AbstractCommandSet implements CommandSet {
             String mapId, Key key, Compression compression,
             int start, int count
     ) throws IOException {
-        int mapKey = mapKey(mapId);
-        int storageKey = gridStorageKey(key);
-        int compressionKey = compressionKey(compression);
+        Integer mapKey = mapKey(mapId, false);
+        Integer storageKey = gridStorageKey(key, false);
+        Integer compressionKey = compressionKey(compression, false);
+
+        if (mapKey == null || storageKey == null || compressionKey == null)
+            return new TilePosition[0];
+
         return db.run(connection -> {
             ResultSet result = executeQuery(connection,
                     gridStorageListStatement(),
@@ -296,7 +332,9 @@ public abstract class AbstractCommandSet implements CommandSet {
 
     @Override
     public int countMapGridsItems(String mapId) throws IOException {
-        int mapKey = mapKey(mapId);
+        Integer mapKey = mapKey(mapId, false);
+        if (mapKey == null) return 0;
+
         return db.run(connection -> {
             ResultSet result = executeQuery(connection,
                     gridStorageCountMapItemsStatement(),
@@ -312,7 +350,9 @@ public abstract class AbstractCommandSet implements CommandSet {
 
     @Override
     public int purgeMapGrids(String mapId, int limit) throws IOException {
-        int mapKey = mapKey(mapId);
+        Integer mapKey = mapKey(mapId, false);
+        if (mapKey == null) return 0;
+
         return db.run(connection -> {
             return executeUpdate(connection,
                     gridStoragePurgeMapStatement(),
@@ -327,7 +367,9 @@ public abstract class AbstractCommandSet implements CommandSet {
     @Override
     public void purgeMap(String mapId) throws IOException {
         synchronized (mapKeys) {
-            int mapKey = mapKey(mapId);
+            Integer mapKey = mapKey(mapId, false);
+            if (mapKey == null) return;
+
             db.run(connection -> executeUpdate(connection,
                     purgeMapStatement(),
                     mapKey
@@ -375,32 +417,15 @@ public abstract class AbstractCommandSet implements CommandSet {
     @Language("sql")
     public abstract String createMapKeyStatement();
 
-    public int mapKey(String mapId) {
-        synchronized (mapKeys) {
-            return mapKeys.get(mapId);
-        }
-    }
-
-    public int findOrCreateMapKey(String mapId) throws IOException {
-        return db.run(connection -> {
-            ResultSet result = executeQuery(connection,
+    public @Nullable Integer mapKey(String mapId, boolean create) throws IOException {
+        synchronized (mapKeys) { // synchronize to protect from purging
+            return key(
+                    mapId, Function.identity(),
+                    mapKeys, create,
                     findMapKeyStatement(),
-                    mapId
-            );
-
-            if (result.next())
-                return result.getInt(1);
-
-            PreparedStatement statement = prepareStatementReturningKeys(connection,
                     createMapKeyStatement()
             );
-            statement.setString(1, mapId);
-            statement.executeUpdate();
-
-            ResultSet keys = statement.getGeneratedKeys();
-            if (!keys.next()) throw new IllegalStateException("No generated key returned!");
-            return keys.getInt(1);
-        });
+        }
     }
 
     @Language("sql")
@@ -409,32 +434,13 @@ public abstract class AbstractCommandSet implements CommandSet {
     @Language("sql")
     public abstract String createCompressionKeyStatement();
 
-    public int compressionKey(Compression compression) {
-        synchronized (compressionKeys) {
-            return compressionKeys.get(compression);
-        }
-    }
-
-    public int findOrCreateCompressionKey(Compression compression) throws IOException {
-        return db.run(connection -> {
-            ResultSet result = executeQuery(connection,
-                    findCompressionKeyStatement(),
-                    compression.getKey().getFormatted()
-            );
-
-            if (result.next())
-                return result.getInt(1);
-
-            PreparedStatement statement = prepareStatementReturningKeys(connection,
-                    createCompressionKeyStatement()
-            );
-            statement.setString(1, compression.getKey().getFormatted());
-            statement.executeUpdate();
-
-            ResultSet keys = statement.getGeneratedKeys();
-            if (!keys.next()) throw new IllegalStateException("No generated key returned!");
-            return keys.getInt(1);
-        });
+    public @Nullable Integer compressionKey(Compression compression, boolean create) throws IOException {
+        return key(
+                compression, c -> c.getKey().getFormatted(),
+                compressionKeys, create,
+                findCompressionKeyStatement(),
+                createCompressionKeyStatement()
+        );
     }
 
     @Language("sql")
@@ -443,32 +449,13 @@ public abstract class AbstractCommandSet implements CommandSet {
     @Language("sql")
     public abstract String createItemStorageKeyStatement();
 
-    public int itemStorageKey(Key key) {
-        synchronized (itemStorageKeys) {
-            return itemStorageKeys.get(key);
-        }
-    }
-
-    public int findOrCreateItemStorageKey(Key key) throws IOException {
-        return db.run(connection -> {
-            ResultSet result = executeQuery(connection,
-                    findItemStorageKeyStatement(),
-                    key.getFormatted()
-            );
-
-            if (result.next())
-                return result.getInt(1);
-
-            PreparedStatement statement = prepareStatementReturningKeys(connection,
-                    createItemStorageKeyStatement()
-            );
-            statement.setString(1, key.getFormatted());
-            statement.executeUpdate();
-
-            ResultSet keys = statement.getGeneratedKeys();
-            if (!keys.next()) throw new IllegalStateException("No generated key returned!");
-            return keys.getInt(1);
-        });
+    public @Nullable Integer itemStorageKey(Key key, boolean create) throws IOException {
+        return key(
+                key, Key::getFormatted,
+                itemStorageKeys, create,
+                findItemStorageKeyStatement(),
+                createItemStorageKeyStatement()
+        );
     }
 
     @Language("sql")
@@ -477,32 +464,13 @@ public abstract class AbstractCommandSet implements CommandSet {
     @Language("sql")
     public abstract String createGridStorageKeyStatement();
 
-    public int gridStorageKey(Key key) {
-        synchronized (gridStorageKeys) {
-            return gridStorageKeys.get(key);
-        }
-    }
-
-    public int findOrCreateGridStorageKey(Key key) throws IOException {
-        return db.run(connection -> {
-            ResultSet result = executeQuery(connection,
-                    findGridStorageKeyStatement(),
-                    key.getFormatted()
-            );
-
-            if (result.next())
-                return result.getInt(1);
-
-            PreparedStatement statement = prepareStatementReturningKeys(connection,
-                    createGridStorageKeyStatement()
-            );
-            statement.setString(1, key.getFormatted());
-            statement.executeUpdate();
-
-            ResultSet keys = statement.getGeneratedKeys();
-            if (!keys.next()) throw new IllegalStateException("No generated key returned!");
-            return keys.getInt(1);
-        });
+    public @Nullable Integer gridStorageKey(Key key, boolean create) throws IOException {
+        return key(
+                key, Key::getFormatted,
+                gridStorageKeys, create,
+                findGridStorageKeyStatement(),
+                createGridStorageKeyStatement()
+        );
     }
 
     @Override
@@ -522,6 +490,38 @@ public abstract class AbstractCommandSet implements CommandSet {
     @SuppressWarnings("UnusedReturnValue")
     protected int executeUpdate(Connection connection, @Language("sql") String sql, Object... parameters) throws SQLException {
         return prepareStatement(connection, sql, parameters).executeUpdate();
+    }
+
+    @SuppressWarnings("RedundantThrows")
+    private <K> @Nullable Integer key(
+            K key, Function<K, String> keyFormatter,
+            Cache<K, Integer> cache, boolean create,
+            @Language("sql") String findStatement,
+            @Language("sql") String createStatement
+    ) throws IOException {
+        return cache.get(key, k -> findOrCreateKey(keyFormatter.apply(k), create, findStatement, createStatement));
+    }
+
+    @SneakyThrows(IOException.class)
+    private @Nullable Integer findOrCreateKey(
+            String key, boolean create,
+            @Language("sql") String findStatement,
+            @Language("sql") String createStatement
+    ) {
+        return db.run(connection -> {
+            ResultSet result = executeQuery(connection, findStatement, key);
+            if (result.next()) return result.getInt(1);
+
+            if (!create) return null;
+
+            PreparedStatement statement = prepareStatementReturningKeys(connection, createStatement);
+            statement.setString(1, key);
+            statement.executeUpdate();
+
+            ResultSet keys = statement.getGeneratedKeys();
+            if (!keys.next()) throw new IllegalStateException("No generated key returned!");
+            return keys.getInt(1);
+        });
     }
 
     private PreparedStatement prepareStatement(Connection connection, @Language("sql") String sql, Object... parameters) throws SQLException {
