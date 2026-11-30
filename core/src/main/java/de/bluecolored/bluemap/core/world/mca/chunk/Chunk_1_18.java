@@ -295,7 +295,7 @@ public class Chunk_1_18 extends MCAChunk {
     @SuppressWarnings("FieldMayBeFinal")
     public static class Data extends MCAChunk.Data {
 
-        @NBTName("Status")
+        @NBTName({"status", "Status"})
         private Key status = STATUS_EMPTY;
 
         @NBTName("InhabitedTime")
