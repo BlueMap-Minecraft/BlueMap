@@ -27,7 +27,7 @@ package de.bluecolored.bluemap.common.commands.commands;
 import de.bluecolored.bluecommands.annotations.Argument;
 import de.bluecolored.bluecommands.annotations.Command;
 import de.bluecolored.bluecommands.annotations.Parser;
-import de.bluecolored.bluemap.common.commands.Permission;
+import de.bluecolored.bluecommands.annotations.Permission;
 import de.bluecolored.bluemap.common.config.BlueMapConfigManager;
 import de.bluecolored.bluemap.common.config.ConfigurationException;
 import de.bluecolored.bluemap.common.config.MapConfig;

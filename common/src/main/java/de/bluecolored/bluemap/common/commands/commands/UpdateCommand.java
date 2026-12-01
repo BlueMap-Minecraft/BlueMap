@@ -28,7 +28,7 @@ import com.flowpowered.math.vector.Vector2i;
 import com.flowpowered.math.vector.Vector3d;
 import de.bluecolored.bluecommands.annotations.Argument;
 import de.bluecolored.bluecommands.annotations.Command;
-import de.bluecolored.bluemap.common.commands.Permission;
+import de.bluecolored.bluecommands.annotations.Permission;
 import de.bluecolored.bluemap.common.commands.WithPosition;
 import de.bluecolored.bluemap.common.commands.WithWorld;
 import de.bluecolored.bluemap.common.plugin.Plugin;
