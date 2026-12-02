@@ -26,11 +26,11 @@ package de.bluecolored.bluemap.core.world.mca.chunk;
 
 import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.util.Key;
+import de.bluecolored.bluemap.core.world.BlockEntity;
 import de.bluecolored.bluemap.core.world.BlockState;
 import de.bluecolored.bluemap.core.world.DimensionType;
 import de.bluecolored.bluemap.core.world.LightData;
 import de.bluecolored.bluemap.core.world.biome.Biome;
-import de.bluecolored.bluemap.core.world.BlockEntity;
 import de.bluecolored.bluemap.core.world.mca.MCAUtil;
 import de.bluecolored.bluemap.core.world.mca.MCAWorld;
 import de.bluecolored.bluemap.core.world.mca.PackedIntArrayAccess;
@@ -44,6 +44,15 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import static de.bluecolored.bluemap.core.world.mca.MCAUtil.*;
+
+/**
+ * Changes from {@link Chunk_1_15}:
+ * <ul>
+ *     <li>BlockStates and Heightmaps now use {@link PackedIntArrayAccess} instead of a continuous bit-stream</li>
+ * </ul>
+ */
+@SuppressWarnings("DuplicatedCode")
 public class Chunk_1_16 extends MCAChunk {
 
     private static final Key STATUS_EMPTY = new Key("minecraft", "empty");
@@ -79,7 +88,7 @@ public class Chunk_1_16 extends MCAChunk {
         this.skyLight = dimensionType.hasSkylight() ? 15 : 0;
 
         int worldHeight = dimensionType.getHeight();
-        int bitsPerHeightmapElement = MCAUtil.ceilLog2(worldHeight + 1);
+        int bitsPerHeightmapElement = ceilLog2(worldHeight + 1);
 
         this.worldSurfaceHeights = new PackedIntArrayAccess(bitsPerHeightmapElement, level.heightmaps.worldSurface);
         this.oceanFloorHeights = new PackedIntArrayAccess(bitsPerHeightmapElement, level.heightmaps.oceanFloor);
@@ -127,8 +136,7 @@ public class Chunk_1_16 extends MCAChunk {
             BlockEntity be = level.blockEntities[i];
             if (be == null) continue;
 
-            long hash = (long) be.getY() << 8 | (be.getX() & 0xF) << 4 | be.getZ() & 0xF;
-            blockEntities.put(hash, be);
+            blockEntities.put(chunkIndex16(be.getX(), be.getY(), be.getZ()), be);
         }
     }
 
@@ -159,7 +167,7 @@ public class Chunk_1_16 extends MCAChunk {
     public Biome getBiome(int x, int y, int z) {
         if (this.biomes.length < 16) return Biome.DEFAULT;
 
-        int biomeIntIndex = (y & 0b1100) << 2 | z & 0b1100 | (x & 0b1100) >> 2;
+        int biomeIntIndex = chunkIndex4(x, y, z);
 
         // shift y up/down if not in range
         if (biomeIntIndex >= biomes.length) biomeIntIndex -= (((biomeIntIndex - biomes.length) >> 4) + 1) * 16;
@@ -197,7 +205,7 @@ public class Chunk_1_16 extends MCAChunk {
 
     @Override
     public int getWorldSurfaceY(int x, int z) {
-        return worldSurfaceHeights.get((z & 0xF) << 4 | x & 0xF);
+        return worldSurfaceHeights.get(linearIndex16(x, z));
     }
 
     @Override
@@ -207,12 +215,12 @@ public class Chunk_1_16 extends MCAChunk {
 
     @Override
     public int getOceanFloorY(int x, int z) {
-        return oceanFloorHeights.get((z & 0xF) << 4 | x & 0xF);
+        return oceanFloorHeights.get(linearIndex16(x, z));
     }
 
     @Override
     public @Nullable BlockEntity getBlockEntity(int x, int y, int z) {
-        return blockEntities.get((long) y << 8 | (x & 0xF) << 4 | z & 0xF);
+        return blockEntities.get(chunkIndex16(x, y, z));
     }
 
     @Override
@@ -248,7 +256,7 @@ public class Chunk_1_16 extends MCAChunk {
             if (blockPalette.length == 1) return blockPalette[0];
             if (blockPalette.length == 0) return BlockState.AIR;
 
-            int id = blocks.get((y & 0xF) << 8 | (z & 0xF) << 4 | x & 0xF);
+            int id = blocks.get(linearIndex16(x, y, z));
             if (id >= blockPalette.length) {
                 Logger.global.noFloodWarning("palette-warning", "Got block-palette id " + id + " but palette has size of " + blockPalette.length + "! (Future occasions of this error will not be logged)");
                 return BlockState.MISSING;
@@ -260,7 +268,7 @@ public class Chunk_1_16 extends MCAChunk {
         public LightData getLightData(int x, int y, int z, LightData target) {
             if (blockLight.length == 0 && skyLight.length == 0) return target.set(0, 0);
 
-            int blockByteIndex = (y & 0xF) << 8 | (z & 0xF) << 4 | x & 0xF;
+            int blockByteIndex = linearIndex16(x, y, z);
             int blockHalfByteIndex = blockByteIndex >> 1; // blockByteIndex / 2
             boolean largeHalf = (blockByteIndex & 0x1) != 0; // (blockByteIndex % 2) == 0
 

@@ -27,6 +27,15 @@ package de.bluecolored.bluemap.core.world.mca.chunk;
 import de.bluecolored.bluemap.core.world.biome.Biome;
 import de.bluecolored.bluemap.core.world.mca.MCAWorld;
 
+import static de.bluecolored.bluemap.core.world.mca.MCAUtil.chunkIndex4;
+
+/**
+ * Changes from {@link Chunk_1_13}:
+ * <ul>
+ *     <li>Biomes are now stored in 3D (chunkIndex4) instead of 2D (linearIndex16)</li>
+ * </ul>
+ */
+@SuppressWarnings("DuplicatedCode")
 public class Chunk_1_15 extends Chunk_1_13 {
 
     public Chunk_1_15(MCAWorld world, Data data) {
@@ -37,7 +46,7 @@ public class Chunk_1_15 extends Chunk_1_13 {
     public Biome getBiome(int x, int y, int z) {
         if (this.biomes.length < 16) return Biome.DEFAULT;
 
-        int biomeIntIndex = (y & 0b1100) << 2 | z & 0b1100 | (x & 0b1100) >> 2;
+        int biomeIntIndex = chunkIndex4(x, y, z);
 
         // shift y up/down if not in range
         if (biomeIntIndex >= biomes.length) biomeIntIndex -= (((biomeIntIndex - biomes.length) >> 4) + 1) * 16;

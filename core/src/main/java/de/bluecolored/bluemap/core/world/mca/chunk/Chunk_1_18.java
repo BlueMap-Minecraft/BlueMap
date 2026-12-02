@@ -44,6 +44,21 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import static de.bluecolored.bluemap.core.world.mca.MCAUtil.*;
+
+/**
+ * Changes from {@link Chunk_1_16}:
+ * <ul>
+ *     <li>Level has been removed, its contents are now at the root</li>
+ *     <li>Sections -> sections</li>
+ *     <li>TileEntities -> block_entities</li>
+ *     <li>Section Palette -> block_states.palette</li>
+ *     <li>Section BlockStates -> block_states.data</li>
+ *     <li>Biomes are now stored per section (biomes.palette and biomes.data) and use keys instead of numeric ids</li>
+ *     <li>Heightmap values are now relative to the min-y of the world</li>
+ * </ul>
+ */
+@SuppressWarnings("DuplicatedCode")
 public class Chunk_1_18 extends MCAChunk {
 
     private static final Key STATUS_EMPTY = new Key("minecraft", "empty");
@@ -78,7 +93,7 @@ public class Chunk_1_18 extends MCAChunk {
         this.skyLight = dimensionType.hasSkylight() ? 15 : 0;
 
         int worldHeight = dimensionType.getHeight();
-        int bitsPerHeightmapElement = MCAUtil.ceilLog2(worldHeight + 1);
+        int bitsPerHeightmapElement = ceilLog2(worldHeight + 1);
 
         this.worldSurfaceHeights = new PackedIntArrayAccess(bitsPerHeightmapElement, data.heightmaps.worldSurface);
         this.oceanFloorHeights = new PackedIntArrayAccess(bitsPerHeightmapElement, data.heightmaps.oceanFloor);
@@ -124,8 +139,7 @@ public class Chunk_1_18 extends MCAChunk {
             BlockEntity be = data.blockEntities[i];
             if (be == null) continue;
 
-            long hash = (long) be.getY() << 8 | (be.getX() & 0xF) << 4 | be.getZ() & 0xF;
-            blockEntities.put(hash, be);
+            blockEntities.put(chunkIndex16(be.getX(), be.getY(), be.getZ()), be);
         }
     }
 
@@ -188,7 +202,7 @@ public class Chunk_1_18 extends MCAChunk {
 
     @Override
     public int getWorldSurfaceY(int x, int z) {
-        return worldSurfaceHeights.get((z & 0xF) << 4 | x & 0xF) + worldMinY;
+        return worldSurfaceHeights.get(linearIndex16(x, z)) + worldMinY;
     }
 
     @Override
@@ -198,12 +212,12 @@ public class Chunk_1_18 extends MCAChunk {
 
     @Override
     public int getOceanFloorY(int x, int z) {
-        return oceanFloorHeights.get((z & 0xF) << 4 | x & 0xF) + worldMinY;
+        return oceanFloorHeights.get(linearIndex16(x, z)) + worldMinY;
     }
 
     @Override
     public @Nullable BlockEntity getBlockEntity(int x, int y, int z) {
-        return blockEntities.get((long) y << 8 | (x & 0xF) << 4 | z & 0xF);
+        return blockEntities.get(chunkIndex16(x, y, z));
     }
 
     @Override
@@ -240,7 +254,7 @@ public class Chunk_1_18 extends MCAChunk {
             }
 
             this.blocks = new PackedIntArrayAccess(sectionData.blockStates.data, BLOCKS_PER_SECTION);
-            this.biomes = new PackedIntArrayAccess(Math.max(MCAUtil.ceilLog2(this.biomePalette.length), 1), sectionData.biomes.data);
+            this.biomes = new PackedIntArrayAccess(Math.max(ceilLog2(this.biomePalette.length), 1), sectionData.biomes.data);
 
             this.blockLight = sectionData.blockLight;
             this.skyLight = sectionData.skyLight;
@@ -250,7 +264,7 @@ public class Chunk_1_18 extends MCAChunk {
             if (blockPalette.length == 1) return blockPalette[0];
             if (blockPalette.length == 0) return BlockState.AIR;
 
-            int id = blocks.get((y & 0xF) << 8 | (z & 0xF) << 4 | x & 0xF);
+            int id = blocks.get(linearIndex16(x, y, z));
             if (id >= blockPalette.length) {
                 Logger.global.noFloodWarning("palette-warning", "Got block-palette id " + id + " but palette has size of " + blockPalette.length + ".");
                 return BlockState.MISSING;
@@ -263,7 +277,7 @@ public class Chunk_1_18 extends MCAChunk {
             if (biomePalette.length == 1) return biomePalette[0];
             if (biomePalette.length == 0) return Biome.DEFAULT;
 
-            int id = biomes.get((y & 0b1100) << 2 | z & 0b1100 | (x & 0b1100) >> 2);
+            int id = biomes.get(linearIndex4(x, y, z));
             if (id >= biomePalette.length) {
                 Logger.global.noFloodWarning("biome-palette-warning", "Got biome-palette id " + id + " but palette has size of " + biomePalette.length + ".");
                 return Biome.DEFAULT;
@@ -275,7 +289,7 @@ public class Chunk_1_18 extends MCAChunk {
         public LightData getLightData(int x, int y, int z, LightData target) {
             if (blockLight.length == 0 && skyLight.length == 0) return target.set(0, 0);
 
-            int blockByteIndex = (y & 0xF) << 8 | (z & 0xF) << 4 | x & 0xF;
+            int blockByteIndex = linearIndex16(x, y, z);
             int blockHalfByteIndex = blockByteIndex >> 1; // blockByteIndex / 2
             boolean largeHalf = (blockByteIndex & 0x1) != 0; // (blockByteIndex % 2) == 0
 
@@ -295,7 +309,7 @@ public class Chunk_1_18 extends MCAChunk {
     @SuppressWarnings("FieldMayBeFinal")
     public static class Data extends MCAChunk.Data {
 
-        @NBTName({"status", "Status"})
+        @NBTName("Status")
         private Key status = STATUS_EMPTY;
 
         @NBTName("InhabitedTime")

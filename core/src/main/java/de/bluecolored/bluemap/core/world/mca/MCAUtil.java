@@ -99,4 +99,30 @@ public class MCAUtil {
         return Integer.SIZE - Integer.numberOfLeadingZeros(n - 1);
     }
 
+    public static int linearIndex16(int x, int z) {
+        return (z & 0xF) << 4 | x & 0xF;
+    }
+
+    public static int linearIndex16(int x, int y, int z) {
+        return (y & 0xF) << 8 | (z & 0xF) << 4 | x & 0xF;
+    }
+
+    /**
+     * Same as {@link #linearIndex16(int, int, int)} but y is not wrapped
+     */
+    public static long chunkIndex16(int x, int y, int z) {
+        return (long) y << 8 | (z & 0xF) << 4 | x & 0xF;
+    }
+
+    public static int linearIndex4(int x, int y, int z) {
+        return (y & 0b1100) << 2 | z & 0b1100 | (x & 0b1100) >> 2;
+    }
+
+    /**
+     * Same as {@link #linearIndex4(int, int, int)} but y is not wrapped
+     */
+    public static int chunkIndex4(int x, int y, int z) {
+        return (y & ~0b11) << 2 | z & 0b1100 | (x & 0b1100) >> 2;
+    }
+
 }

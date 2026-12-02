@@ -43,6 +43,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import static de.bluecolored.bluemap.core.world.mca.MCAUtil.chunkIndex16;
+import static de.bluecolored.bluemap.core.world.mca.MCAUtil.getValueFromLongStream;
+import static de.bluecolored.bluemap.core.world.mca.MCAUtil.linearIndex16;
+
+@SuppressWarnings("DuplicatedCode")
 public class Chunk_1_13 extends MCAChunk {
 
     private static final Key STATUS_EMPTY = new Key("minecraft", "empty");
@@ -128,8 +133,7 @@ public class Chunk_1_13 extends MCAChunk {
             BlockEntity be = level.blockEntities[i];
             if (be == null) continue;
 
-            long hash = (long) be.getY() << 8 | (be.getX() & 0xF) << 4 | be.getZ() & 0xF;
-            blockEntities.put(hash, be);
+            blockEntities.put(chunkIndex16(be.getX(), be.getY(), be.getZ()), be);
         }
     }
 
@@ -160,7 +164,7 @@ public class Chunk_1_13 extends MCAChunk {
     public Biome getBiome(int x, int y, int z) {
         if (this.biomes.length < 256) return Biome.DEFAULT;
 
-        int biomeIntIndex = (z & 0xF) << 4 | x & 0xF;
+        int biomeIntIndex = linearIndex16(x, z);
 
         Biome biome = getWorld().getDataPack().getBiome(biomes[biomeIntIndex]);
         return biome != null ? biome : Biome.DEFAULT;
@@ -194,9 +198,9 @@ public class Chunk_1_13 extends MCAChunk {
 
     @Override
     public int getWorldSurfaceY(int x, int z) {
-        return (int) MCAUtil.getValueFromLongStream(
+        return (int) getValueFromLongStream(
                 worldSurfaceHeights,
-                (z & 0xF) << 4 | x & 0xF,
+                linearIndex16(x, z),
                 9
         );
     }
@@ -208,16 +212,16 @@ public class Chunk_1_13 extends MCAChunk {
 
     @Override
     public int getOceanFloorY(int x, int z) {
-        return (int) MCAUtil.getValueFromLongStream(
+        return (int) getValueFromLongStream(
                 oceanFloorHeights,
-                (z & 0xF) << 4 | x & 0xF,
+                linearIndex16(x, z),
                 9
         );
     }
 
     @Override
     public @Nullable BlockEntity getBlockEntity(int x, int y, int z) {
-        return blockEntities.get((long) y << 8 | (x & 0xF) << 4 | z & 0xF);
+        return blockEntities.get(chunkIndex16(x, y, z));
     }
 
     @Override
@@ -257,9 +261,9 @@ public class Chunk_1_13 extends MCAChunk {
             if (blockPalette.length == 1) return blockPalette[0];
             if (blockPalette.length == 0) return BlockState.AIR;
 
-            int id = (int) MCAUtil.getValueFromLongStream(
+            int id = (int) getValueFromLongStream(
                     blocks,
-                    (y & 0xF) << 8 | (z & 0xF) << 4 | x & 0xF,
+                    linearIndex16(x, y, z),
                     bitsPerBlock
             );
             if (id >= blockPalette.length) {
@@ -273,7 +277,7 @@ public class Chunk_1_13 extends MCAChunk {
         public LightData getLightData(int x, int y, int z, LightData target) {
             if (blockLight.length == 0 && skyLight.length == 0) return target.set(0, 0);
 
-            int blockByteIndex = (y & 0xF) << 8 | (z & 0xF) << 4 | x & 0xF;
+            int blockByteIndex = linearIndex16(x, y, z);
             int blockHalfByteIndex = blockByteIndex >> 1;
             boolean largeHalf = (blockByteIndex & 0x1) != 0;
 
