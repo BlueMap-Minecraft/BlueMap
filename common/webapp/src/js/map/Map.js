@@ -434,19 +434,25 @@ export class Map {
 	terrainHeightAt(x, z) {
 		if (!this.isLoaded) return false;
 
-		this.raycaster.set(
-			new Vector3(x, 300, z), // ray-start
-			new Vector3(0, -1, 0) // ray-direction
-		);
-		this.raycaster.near = 1;
-		this.raycaster.far = 300;
-		this.raycaster.layers.enableAll();
-
 		let hiresTileHash = hashTile(Math.floor((x - this.data.hires.translate.x) / this.data.hires.tileSize.x), Math.floor((z - this.data.hires.translate.z) / this.data.hires.tileSize.z));
 		let tile = this.hiresTileManager.tiles.get(hiresTileHash);
 
 		if (tile?.model) {
 			try {
+				// cast through the tile's full height: terrain can be anywhere from far below 0 to far above 300
+				let geometry = tile.model.geometry;
+				if (!geometry.boundingBox) geometry.computeBoundingBox();
+				let top = Math.max(geometry.boundingBox.max.y + tile.model.position.y + 1, 300);
+				let bottom = Math.min(geometry.boundingBox.min.y + tile.model.position.y, 0);
+
+				this.raycaster.set(
+					new Vector3(x, top, z), // ray-start
+					new Vector3(0, -1, 0) // ray-direction
+				);
+				this.raycaster.near = 1;
+				this.raycaster.far = top - bottom;
+				this.raycaster.layers.enableAll();
+
 				let intersects = this.raycaster.intersectObjects([tile.model]);
 				if (intersects.length > 0) {
 					return intersects[0].point.y;

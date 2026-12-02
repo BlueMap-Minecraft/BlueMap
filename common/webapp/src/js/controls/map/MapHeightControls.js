@@ -76,8 +76,10 @@ export class MapHeightControls {
         this.targetHeight += targetDelta * targetSmoothing;
         if (Math.abs(targetDelta) < 0.001) this.targetHeight = targetTerrainHeight;
 
+        let referenceHeight = MapHeightControls.getReferenceHeight(this.targetHeight);
+
         // camera height
-        this.minCameraHeight = 0;
+        this.minCameraHeight = referenceHeight;
         let maxAngle = MapControls.getMaxPerspectiveAngleForDistance(this.manager.distance);
         if (maxAngle >= 0.1) {
             let cameraSmoothing = this.cameraHeightStiffness / (16.666 / delta);
@@ -94,7 +96,17 @@ export class MapHeightControls {
         }
 
         // adjust targetHeight by distance
-        this.distanceTagretHeight = MathUtils.lerp(this.targetHeight, 0, Math.min(this.manager.distance / 500, 1));
+        this.distanceTagretHeight = MathUtils.lerp(this.targetHeight, referenceHeight, Math.min(this.manager.distance / 500, 1));
+    }
+
+    /**
+     * The height the camera target moves towards when zooming out: 0 for terrain within the usual build heights,
+     * otherwise a height that keeps far-away terrain (e.g. at y=-3000 or y=2000) in front of the far plane.
+     * @param terrainHeight {number}
+     * @returns {number}
+     */
+    static getReferenceHeight(terrainHeight) {
+        return MathUtils.clamp(0, terrainHeight - 330, terrainHeight + 100);
     }
 
     getSuggestedHeight() {

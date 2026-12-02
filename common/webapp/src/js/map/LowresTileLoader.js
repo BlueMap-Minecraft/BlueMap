@@ -22,7 +22,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  */
-import {pathFromCoords} from "../util/Utils";
+import {getPixel, pathFromCoords} from "../util/Utils";
 import {
     Mesh,
     PlaneGeometry,
@@ -34,6 +34,11 @@ import {
     Vector2
 } from "three";
 import {RevalidatingTextureLoader} from "../util/RevalidatingTextureLoader";
+
+// where the tile's heights are sampled, as fractions of the tile size
+const HEIGHT_SAMPLES = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]];
+// tiles with all sampled heights within this distance of y=0 keep the shared geometry's bounding-sphere
+const BOUNDING_SPHERE_PADDING = 256;
 
 export class LowresTileLoader {
 
@@ -131,6 +136,7 @@ export class LowresTileLoader {
                     object.userData.tileUrl = tileUrl;
                     object.userData.tileType = "lowres";
 
+                    this.fitBoundingSphere(object, texture.image);
                     object.updateMatrixWorld(true);
 
                     resolve(object);
@@ -139,6 +145,33 @@ export class LowresTileLoader {
                 reject
             );
         });
+    }
+
+    /**
+     * All tiles share one flat geometry at y=0 that the vertex-shader moves to the terrain height, so three.js
+     * culls them by a bounding-sphere around y=0. Tiles with terrain far from y=0 (e.g. at y=-3000) would be
+     * culled while on screen, so they get their own bounding-sphere around their sampled heights.
+     * @param object {Mesh}
+     * @param image {HTMLImageElement | ImageBitmap}
+     */
+    fitBoundingSphere(object, image) {
+        const tileSize = this.tileSettings.tileSize;
+        let minHeight = Infinity, maxHeight = -Infinity;
+        for (const [fx, fz] of HEIGHT_SAMPLES) {
+            const color = getPixel(image, fx * tileSize.x, fz * tileSize.z + tileSize.z + 1);
+            if (color[3] === 0) continue;
+            const heightUnsigned = color[1] * 256 + color[2];
+            const height = heightUnsigned >= 32768 ? -(65535 - heightUnsigned) : heightUnsigned;
+            minHeight = Math.min(minHeight, height);
+            maxHeight = Math.max(maxHeight, height);
+        }
+        if (minHeight >= -BOUNDING_SPHERE_PADDING && maxHeight <= BOUNDING_SPHERE_PADDING) return;
+
+        if (!this.geometry.boundingSphere) this.geometry.computeBoundingSphere();
+        const sphere = this.geometry.boundingSphere.clone();
+        sphere.center.y = (minHeight + maxHeight) / 2;
+        sphere.radius = Math.hypot(sphere.radius, (maxHeight - minHeight) / 2 + BOUNDING_SPHERE_PADDING);
+        object.boundingSphere = sphere;
     }
 
 }

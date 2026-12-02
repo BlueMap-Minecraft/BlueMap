@@ -25,6 +25,7 @@
 import "./BlueMap";
 import {MapViewer} from "./MapViewer";
 import {MapControls} from "./controls/map/MapControls";
+import {MapHeightControls} from "./controls/map/MapHeightControls";
 import {FreeFlightControls} from "./controls/freeflight/FreeFlightControls";
 import {MathUtils, Vector3} from "three";
 import {Map as BlueMapMap} from "./map/Map";
@@ -524,7 +525,8 @@ export class BlueMapApp {
         let targetDistance = Math.max(5, minDistance, startDistance);
 
         let startY = cm.position.y;
-        let targetY = MathUtils.lerp(this.mapViewer.map.terrainHeightAt(cm.position.x, cm.position.z) + 3, 0, targetDistance / 500);
+        let targetTerrainHeight = this.mapViewer.map.terrainHeightAt(cm.position.x, cm.position.z) + 3;
+        let targetY = MathUtils.lerp(targetTerrainHeight, MapHeightControls.getReferenceHeight(targetTerrainHeight), targetDistance / 500);
 
         let startAngle = cm.angle;
         let targetAngle = Math.min(Math.PI / 2, startAngle, MapControls.getMaxPerspectiveAngleForDistance(targetDistance));
