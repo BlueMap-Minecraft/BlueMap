@@ -150,20 +150,20 @@ export class FreeFlightControls {
         if (Math.abs(this.clickStart.x - evt.x) > 5) return;
         if (Math.abs(this.clickStart.y - evt.y) > 5) return;
 
-        document.body.requestFullscreen()
-            .finally(() => {
-                // try with unadjustedMovement first and fall back without it if not supported
-                this.target.requestPointerLock({
-                    unadjustedMovement: true
-                })
-                .catch(err => {
-                    if (err.name === "NotSupportedError") {
-                        return this.target.requestPointerLock();
-                    } else {
-                        throw err;
-                    }
-                });
-            });
+        this.requestPointerLock()
+            .catch(err => console.warn("Failed to lock pointer:", err))
+            .finally(() => document.body.requestFullscreen()
+                .catch(err => console.warn("Failed to enter fullscreen:", err))
+            );
+    }
+
+    async requestPointerLock() {
+        try {
+            await this.target.requestPointerLock({ unadjustedMovement: true });
+        } catch (err) {
+            if (err.name !== "NotSupportedError") throw err;
+            await this.target.requestPointerLock();
+        }
     }
 
     /**
