@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.1",
-    "eslint": "~8.22.0",
+    "eslint": "~10.16.0",
     "eslint-plugin-vue": "^9.3.0",
     "sass": "^1.108.2",
     "vite": "^6.4.6"
