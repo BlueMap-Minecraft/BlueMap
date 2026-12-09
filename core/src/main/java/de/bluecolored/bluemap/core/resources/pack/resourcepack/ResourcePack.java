@@ -373,7 +373,12 @@ public class ResourcePack extends Pack {
     }
 
     public BlockProperties getBlockProperties(de.bluecolored.bluemap.core.world.BlockState state) {
-        return blockPropertiesCache.get(state);
+        BlockProperties properties = state.getCachedProperties(this);
+        if (properties == null) {
+            properties = blockPropertiesCache.get(state);
+            state.setCachedProperties(this, properties);
+        }
+        return properties;
     }
 
     private BlockProperties loadBlockProperties(de.bluecolored.bluemap.core.world.BlockState state) {

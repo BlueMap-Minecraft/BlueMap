@@ -45,8 +45,6 @@ public class ExtendedBlock implements BlockAccess {
     @Getter private DimensionType dimensionType;
 
     private @Nullable BlockProperties properties;
-    // palette states are shared instances, so an identity check skips most property-cache lookups
-    private @Nullable BlockState propertiesState;
 
     private @Nullable Mask renderMask;
     @Getter(AccessLevel.PROTECTED) private final MaskArea maskArea = new MaskArea();
@@ -71,6 +69,7 @@ public class ExtendedBlock implements BlockAccess {
         this.z = z;
         this.blockAccess.set(x, y, z);
 
+        this.properties = null;
         this.insideRenderBoundsCalculated = false;
         this.isCaveCalculated = false;
         if (!maskArea.isInside(x, z)) this.renderMask = null;
@@ -90,7 +89,6 @@ public class ExtendedBlock implements BlockAccess {
         this.renderSettings = extendedBlock.renderSettings;
         this.dimensionType = extendedBlock.dimensionType;
         this.properties = extendedBlock.properties;
-        this.propertiesState = extendedBlock.propertiesState;
         this.insideRenderBoundsCalculated = extendedBlock.insideRenderBoundsCalculated;
         this.insideRenderBounds = extendedBlock.insideRenderBounds;
         this.isCaveCalculated = extendedBlock.isCaveCalculated;
@@ -133,11 +131,7 @@ public class ExtendedBlock implements BlockAccess {
     }
 
     public BlockProperties getProperties() {
-        BlockState state = getBlockState();
-        if (properties == null || state != propertiesState) {
-            properties = resourcePack.getBlockProperties(state);
-            propertiesState = state;
-        }
+        if (properties == null) properties = resourcePack.getBlockProperties(getBlockState());
         return properties;
     }
 

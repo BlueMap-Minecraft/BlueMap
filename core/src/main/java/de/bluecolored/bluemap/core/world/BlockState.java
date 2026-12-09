@@ -27,6 +27,7 @@ package de.bluecolored.bluemap.core.world;
 import de.bluecolored.bluemap.core.util.Key;
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
@@ -60,6 +61,8 @@ public class BlockState {
     private final boolean isAir, isWater, isWaterlogged;
     private int liquidLevel = -1, redstonePower = -1;
 
+    private @Nullable CachedProperties cachedProperties;
+
     public BlockState(@NotNull Key id) {
         this(id, Collections.emptyMap());
     }
@@ -89,6 +92,21 @@ public class BlockState {
     public Key getId() {
         return id;
     }
+
+    /**
+     * The {@link BlockProperties} last stored with {@link #setCachedProperties} by the same owner, or null.<br>
+     * Lets the owner (the resource pack) skip its cache for the shared palette instances blocks are read as.
+     */
+    public @Nullable BlockProperties getCachedProperties(Object owner) {
+        CachedProperties cached = cachedProperties;
+        return cached != null && cached.owner == owner ? cached.properties : null;
+    }
+
+    public void setCachedProperties(Object owner, BlockProperties properties) {
+        cachedProperties = new CachedProperties(owner, properties);
+    }
+
+    private record CachedProperties(Object owner, BlockProperties properties) {}
 
     /**
      * A map of all properties of this block.<br>
