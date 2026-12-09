@@ -29,6 +29,9 @@ To report your bug, please open a [new Issue](https://github.com/BlueMap-Minecra
 Your Issue should have a short but informative title, which makes it possible to distinquish it from- and easily recognize it in-between- other Issues.
 If someone else finds the same bug, they should be able to find your Issue only based on the title!
 
+**!! Please don't just use AI to generate your Issue !!** I much rather have a shorter but handwritten issue than a bloated wall of AI text
+that I need to filter for actually relevant information.
+
 **A detailed description**<br>
 Describe your bug in as much detail as possible:
 - What did you do before it happened? (How can the bug be reproduced?)
@@ -57,22 +60,20 @@ Please use our [discord](https://discord.gg/zmkyJa3)s #suggestions channel to pi
 We will discuss them there and if they are considered, I'll add an issue/note to out [TODO](https://github.com/orgs/BlueMap-Minecraft/projects/2/views/1)-Board!
 
 ## Creating a Pull-Request
-If you want to develop a new PR, please run your Idea by me first in our [discord](https://discord.gg/zmkyJa3)!
-We can discuss details there, since I have a lot of future plans in my head that are not written anywhere, and they might need to be considered
-when implementing your feature!  
-*(Also, I tend to be quite picky about certain implementation styles and details ^^')*
+**Don't create PR's for new features or larger refactors.** 
+With AI being big right now, I just can't review PR's like that with the quality that I want.
+I will currently only accept small PR's over a few lines only. E.g. if you found a small bug, a typo, or have a tiny optimization.
 
-**Please keep in mind that any feature you implement will need to be maintained in the future by me.
-For this reason I will only accept PR's for features that I deem to be useful, maintainable, in-scope of the project and
-worth it's maintenance-workload!**
+If you want to add a larger feature, either talk to me in Discord about it and make me a believer, 
+or feel free to implement and maintain it on your own fork (BlueMap is FOSS/MIT after all).
 
 ### Don't...
-- ... mainly use AI to generate your code changes. Using AI for development support is okay, but "vibecoded" contributions are not desired.
+- ... mainly use AI to generate your code changes.
 - ... create PR with multiple features/fixes as one. Always create a separate for each individual feature/fix.
-- ... create PR's that only change formatting. PR's should actually add a feature or fix a bug.
+- ... create PR's that only change formatting.
 - ... use a bot to automate your PR's.
 
 Ofc the usual "good code quality..." stuff, i think that's common sense.  
 Try to match the existing code-style.  
-Don't add new libraries/dependencies without my ok.  
+Don't add new libraries/dependencies.  
 Hacky stuff is not allowed =)
