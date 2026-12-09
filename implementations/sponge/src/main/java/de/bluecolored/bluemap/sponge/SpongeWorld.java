@@ -25,10 +25,9 @@
 package de.bluecolored.bluemap.sponge;
 
 import de.bluecolored.bluemap.common.serverinterface.ServerWorld;
-import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.resources.pack.datapack.DataPack;
 import de.bluecolored.bluemap.core.util.Key;
-import org.spongepowered.api.world.WorldTypes;
+import org.spongepowered.api.ResourceKey;
 
 import java.io.IOException;
 import java.lang.ref.WeakReference;
@@ -46,26 +45,28 @@ public class SpongeWorld implements ServerWorld {
     public SpongeWorld(org.spongepowered.api.world.server.ServerWorld delegate) {
         this.delegate = new WeakReference<>(delegate);
 
-        this.dimension = WorldTypes.registry().findValueKey(delegate.worldType())
-                .map(k -> new Key(k.namespace(), k.value()))
-                .orElse(DataPack.DIMENSION_OVERWORLD);
+        ResourceKey key = delegate.key();
+        this.dimension = new Key(key.namespace(), key.value());
 
-        // resolve root world-folder from dimension-folder
-        Path worldFolder;
-        try {
-            Path dimensionFolder = delegate.directory().normalize();
-            if (DataPack.DIMENSION_OVERWORLD.equals(dimension))
-                worldFolder = dimensionFolder;
-            else if (DataPack.DIMENSION_THE_NETHER.equals(dimension) || DataPack.DIMENSION_THE_END.equals(dimension))
-                worldFolder = dimensionFolder.getParent();
-            else
-                worldFolder = dimensionFolder.getParent().getParent().getParent();
-        } catch (Exception e) {
-            Logger.global.logWarning("There was an unexpected exception trying to resolve world-folder for dimension '%s': %s".formatted(this.dimension, e));
-            worldFolder = delegate.directory();
-            Logger.global.logDebug("Falling back to: %s".formatted(worldFolder));
-        }
-        this.worldFolder = worldFolder;
+        this.worldFolder = resolveWorldFolder(delegate.directory(), dimension);
+    }
+
+    static Path resolveWorldFolder(Path dimensionFolder, Key dimension) {
+        dimensionFolder = dimensionFolder.toAbsolutePath().normalize();
+
+        // modern layout
+        Path modernSubPath = Path.of("dimensions", dimension.getNamespace(), dimension.getValue());
+        if (dimensionFolder.endsWith(modernSubPath))
+            return nthParent(dimensionFolder, modernSubPath.getNameCount());
+
+        // legacy layout
+        if (DataPack.DIMENSION_THE_NETHER.equals(dimension) && dimensionFolder.endsWith("DIM-1"))
+            return dimensionFolder.getParent();
+        if (DataPack.DIMENSION_THE_END.equals(dimension) && dimensionFolder.endsWith("DIM1"))
+            return dimensionFolder.getParent();
+
+        // legacy overworld
+        return dimensionFolder;
     }
 
     @Override
@@ -116,6 +117,11 @@ public class SpongeWorld implements ServerWorld {
     public int hashCode() {
         Object world = delegate.get();
         return world != null ? world.hashCode() : 0;
+    }
+
+    private static Path nthParent(Path path, int n) {
+        for (int i = 0; i < n && path.getParent() != null; i++) path = path.getParent();
+        return path;
     }
 
 }
