@@ -6,14 +6,12 @@ plugins {
 }
 
 val supportedMinecraftVersions = listOf(
-    "26.1", "26.1.1", "26.1.2",
-    "26.2",
-    "26.3"
+    "26.4"
 )
 
-val minecraftVersion = "26.1"
-val fabricLoaderVersion = "0.18.4"
-val fabricApiVersion = "0.144.0+26.1"
+val minecraftVersion = "26.4"
+val fabricLoaderVersion = "0.20.1"
+val fabricApiVersion = "0.169.2+26.4"
 
 val shadowInclude: Configuration = configurations.create("shadowInclude")
 configurations.api.get().extendsFrom(shadowInclude)
@@ -27,7 +25,6 @@ dependencies {
     minecraft ("com.mojang:minecraft:${minecraftVersion}")
     implementation ("net.fabricmc:fabric-loader:${fabricLoaderVersion}")
     implementation ("net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}")
-    implementation ( libs.fabric.permissions )
 
     shadowInclude ( libs.bluecommands.brigadier ) {
         exclude ( group = "com.mojang", module = "brigadier" )
@@ -39,7 +36,6 @@ dependencies {
     // jarInJar
     include ( libs.flow.math )
     include ( libs.bluenbt )
-    include ( libs.fabric.permissions )
 
 }
 
@@ -50,7 +46,6 @@ tasks.shadowJar {
     dependencies {
         exclude( dependency ( libs.flow.math.get() ) )
         exclude( dependency ( libs.bluenbt.get() ) )
-        exclude( dependency ( libs.fabric.permissions.get() ) )
     }
 
     // adventure

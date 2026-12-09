@@ -34,12 +34,13 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.ComponentSerialization;
-import me.lucko.fabric.api.permissions.v0.Permissions;
 import net.minecraft.server.permissions.PermissionLevel;
 
 import java.util.Optional;
 
 public class FabricCommandSource implements CommandSource {
+
+    public static final PermissionLevel DEFAULT_LEVEL = PermissionLevel.MODERATORS;
 
     private final FabricMod mod;
     private final CommandSourceStack delegate;
@@ -61,7 +62,7 @@ public class FabricCommandSource implements CommandSource {
 
     @Override
     public boolean hasPermission(String permission) {
-        return Permissions.check(delegate, permission, PermissionLevel.MODERATORS);
+        return delegate.checkPermission(FabricBrigadierAdapter.toIdentifier(permission), DEFAULT_LEVEL);
     }
 
     @Override

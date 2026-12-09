@@ -25,14 +25,12 @@
 package de.bluecolored.bluemap.fabric;
 
 import com.github.benmanes.caffeine.cache.LoadingCache;
+import de.bluecolored.bluecommands.brigadier.BrigadierAdapter;
 import de.bluecolored.bluecommands.brigadier.BrigadierBridge;
 import de.bluecolored.bluemap.common.commands.BrigadierExecutionHandler;
 import de.bluecolored.bluemap.common.commands.Commands;
 import de.bluecolored.bluemap.common.plugin.Plugin;
-import de.bluecolored.bluemap.common.serverinterface.Player;
-import de.bluecolored.bluemap.common.serverinterface.Server;
-import de.bluecolored.bluemap.common.serverinterface.ServerEventListener;
-import de.bluecolored.bluemap.common.serverinterface.ServerWorld;
+import de.bluecolored.bluemap.common.serverinterface.*;
 import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.util.Caches;
 import de.bluecolored.bluemap.core.util.Key;
@@ -47,17 +45,19 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import org.apache.logging.log4j.LogManager;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 public class FabricMod implements ModInitializer, Server {
 
@@ -66,7 +66,7 @@ public class FabricMod implements ModInitializer, Server {
 
     private final FabricEventForwarder eventForwarder;
 
-    private final LoadingCache<net.minecraft.server.level.ServerLevel, ServerWorld> worlds;
+    private final LoadingCache<ServerLevel, ServerWorld> worlds;
 
     private int playerUpdateIndex = 0;
     private final Map<UUID, Player> onlinePlayerMap;
@@ -91,12 +91,15 @@ public class FabricMod implements ModInitializer, Server {
     @Override
     public void onInitialize() {
 
+        Function<CommandSourceStack, CommandSource> contextConverter = (CommandSourceStack fabricSource) -> new FabricCommandSource(this, fabricSource);
+        BrigadierAdapter<CommandSource, CommandSourceStack> adapter = new FabricBrigadierAdapter(contextConverter);
+
         //register commands
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+        CommandRegistrationCallback.EVENT.register((dispatcher, _, _) ->
                 BrigadierBridge.createCommandNodes(
                         Commands.create(pluginInstance),
                         new BrigadierExecutionHandler(pluginInstance),
-                        (CommandSourceStack fabricSource) -> new FabricCommandSource(this, fabricSource)
+                        adapter
                 ).forEach(dispatcher.getRoot()::addChild)
         );
 
@@ -116,12 +119,12 @@ public class FabricMod implements ModInitializer, Server {
             }, "BlueMap-Plugin-Loading").start();
         });
 
-        ServerLifecycleEvents.SERVER_STOPPING.register((MinecraftServer server) -> {
+        ServerLifecycleEvents.SERVER_STOPPING.register((MinecraftServer _) -> {
             pluginInstance.unload();
             Logger.global.logInfo("BlueMap unloaded!");
         });
 
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+        ServerPlayConnectionEvents.JOIN.register((handler, _, server) -> {
             this.onPlayerJoin(server, handler.getPlayer());
         });
 
@@ -159,7 +162,7 @@ public class FabricMod implements ModInitializer, Server {
     @Override
     public Collection<ServerWorld> getLoadedServerWorlds() {
         Collection<ServerWorld> loadedWorlds = new ArrayList<>(3);
-        for (net.minecraft.server.level.ServerLevel serverWorld : serverInstance.getAllLevels()) {
+        for (ServerLevel serverWorld : serverInstance.getAllLevels()) {
             loadedWorlds.add(worlds.get(serverWorld));
         }
         return loadedWorlds;
@@ -180,13 +183,13 @@ public class FabricMod implements ModInitializer, Server {
             } catch (ClassCastException ignored) {}
         }
 
-        if (world instanceof net.minecraft.server.level.ServerLevel)
-            return Optional.of(getServerWorld((net.minecraft.server.level.ServerLevel) world));
+        if (world instanceof ServerLevel)
+            return Optional.of(getServerWorld((ServerLevel) world));
 
         return Optional.empty();
     }
 
-    public ServerWorld getServerWorld(net.minecraft.server.level.ServerLevel serverWorld) {
+    public ServerWorld getServerWorld(ServerLevel serverWorld) {
         return worlds.get(Objects.requireNonNull(serverWorld));
     }
 
