@@ -33,15 +33,20 @@ import de.bluecolored.bluemap.core.resources.pack.resourcepack.blockstate.Varian
 import de.bluecolored.bluemap.core.util.Caches;
 import de.bluecolored.bluemap.core.util.math.Color;
 import de.bluecolored.bluemap.core.world.BlockState;
+import de.bluecolored.bluemap.core.world.LightData;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
+import de.bluecolored.bluemap.core.world.block.ExtendedBlock;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 public class BlockStateModelRenderer {
 
     private final ResourcePack resourcePack;
+    private final RenderSettings renderSettings;
     private final LoadingCache<BlockRendererType, BlockRenderer> blockRenderers;
 
     private final List<Variant> variants = new ArrayList<>();
@@ -49,6 +54,7 @@ public class BlockStateModelRenderer {
 
     public BlockStateModelRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
         this.resourcePack = resourcePack;
+        this.renderSettings = renderSettings;
         this.blockRenderers = Caches.build(type -> type.create(resourcePack, textureGallery, renderSettings));
     }
 
@@ -63,26 +69,69 @@ public class BlockStateModelRenderer {
         //shortcut for air
         if (blockState.isAir()) return;
 
+        var stateResource = getStateResource(blockState);
+        boolean waterlogged = blockState.isWaterlogged() || block.getProperties().isAlwaysWaterlogged();
+        if (!waterlogged && isHidden(block, stateResource)) return;
+
         int modelStart = tileModel.getStart();
 
         // render block
-        renderModel(block, blockState, tileModel.initialize(), blockColor);
+        renderModel(block, blockState, stateResource, tileModel.initialize(), blockColor);
 
         // add water if block is waterlogged
-        if (blockState.isWaterlogged() || block.getProperties().isAlwaysWaterlogged()) {
+        if (waterlogged) {
             waterloggedColor.set(0f, 0f, 0f, 0f, true);
-            renderModel(block, BlockState.WATER, tileModel.initialize(), waterloggedColor);
+            renderModel(block, BlockState.WATER, resourcePack.getBlockState(BlockState.WATER), tileModel.initialize(), waterloggedColor);
             blockColor.set(waterloggedColor.overlay(blockColor.premultiplied()));
         }
 
         tileModel.initialize(modelStart);
     }
 
+    // columns are mostly long runs of one palette state, so one remembered lookup skips most cache queries
+    private @Nullable BlockState lastState;
+    private de.bluecolored.bluemap.core.resources.pack.resourcepack.blockstate.@Nullable BlockState lastStateResource;
+    private de.bluecolored.bluemap.core.resources.pack.resourcepack.blockstate.@Nullable BlockState getStateResource(BlockState blockState) {
+        if (blockState != lastState) {
+            lastStateResource = resourcePack.getBlockState(blockState);
+            lastState = blockState;
+        }
+        return lastStateResource;
+    }
+
+    /**
+     * Whether every face of the block would be culled anyway: by its six culling neighbours, or by the cave check when
+     * neither the block nor any neighbour has light. Skipping these saves the full model path for buried blocks.
+     */
+    private boolean isHidden(BlockNeighborhood block, @Nullable de.bluecolored.bluemap.core.resources.pack.resourcepack.blockstate.BlockState stateResource) {
+        if (stateResource == null || !stateResource.isFaceLocal()) return false;
+        if (stateResource.isCullfaced() && allNeighbors(block, IS_CULLING)) return true;
+        return block.isRemoveIfCave() && isDark(block) && allNeighbors(block, isDark);
+    }
+
+    private static final Predicate<ExtendedBlock> IS_CULLING = b -> b.getProperties().isCulling();
+    private final Predicate<ExtendedBlock> isDark = this::isDark;
+
+    private boolean isDark(ExtendedBlock block) {
+        LightData light = block.getLightData();
+        int sunLight = light.getSkyLight();
+        if (renderSettings.isCaveDetectionUsesBlockLight()) return Math.max(sunLight, light.getBlockLight()) == 0;
+        return sunLight == 0;
+    }
+
+    private static boolean allNeighbors(BlockNeighborhood block, Predicate<ExtendedBlock> test) {
+        return test.test(block.getNeighborBlock(0, -1, 0)) &&
+               test.test(block.getNeighborBlock(0, 1, 0)) &&
+               test.test(block.getNeighborBlock(0, 0, -1)) &&
+               test.test(block.getNeighborBlock(0, 0, 1)) &&
+               test.test(block.getNeighborBlock(-1, 0, 0)) &&
+               test.test(block.getNeighborBlock(1, 0, 0));
+    }
+
     private final Color variantColor = new Color();
-    private void renderModel(BlockNeighborhood block, BlockState blockState, TileModelView tileModel, Color blockColor) {
+    private void renderModel(BlockNeighborhood block, BlockState blockState, @Nullable de.bluecolored.bluemap.core.resources.pack.resourcepack.blockstate.BlockState stateResource, TileModelView tileModel, Color blockColor) {
         int modelStart = tileModel.getStart();
 
-        var stateResource = resourcePack.getBlockState(blockState);
         if (stateResource == null) return;
 
         float blockColorOpacity = 0;

@@ -24,6 +24,9 @@
  */
 package de.bluecolored.bluemap.core.resources.pack.resourcepack.blockstate;
 
+import de.bluecolored.bluemap.core.map.hires.block.BlockRendererType;
+import de.bluecolored.bluemap.core.resources.pack.ResourcePool;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.Nullable;
@@ -36,6 +39,9 @@ public class BlockState {
 
     private Variants variants = null;
     private Multipart multipart = null;
+
+    private transient boolean faceLocal = false;
+    private transient boolean cullfaced = false;
 
     public BlockState(Variants variants){
         this.variants = variants;
@@ -53,6 +59,37 @@ public class BlockState {
     @Nullable
     public Multipart getMultipart() {
         return multipart;
+    }
+
+    /**
+     * True if every variant is rendered by the default renderer and rotated in steps of 90°, so every face takes its
+     * light and its cullface from one of the six face neighbours.
+     */
+    public boolean isFaceLocal() {
+        return faceLocal;
+    }
+
+    /**
+     * True if {@link #isFaceLocal()} and every face of every variant's model has a cullface: the block renders nothing
+     * when all six face neighbours are culling.
+     */
+    public boolean isCullfaced() {
+        return cullfaced;
+    }
+
+    public synchronized void calculateProperties(ResourcePool<Model> modelPool) {
+        boolean[] local = {true}, culled = {true};
+        forEach(variant -> {
+            if (variant.getRenderer() != BlockRendererType.DEFAULT ||
+                variant.getX() % 90 != 0 || variant.getY() % 90 != 0 || variant.getZ() % 90 != 0) {
+                local[0] = false;
+                return;
+            }
+            Model model = variant.getModel().getResource(modelPool::get);
+            if (model != null && !model.isCullfaced()) culled[0] = false;
+        });
+        faceLocal = local[0];
+        cullfaced = local[0] && culled[0];
     }
 
     public void forEach(Consumer<Variant> consumer) {

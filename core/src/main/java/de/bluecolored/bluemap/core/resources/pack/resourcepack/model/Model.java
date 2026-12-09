@@ -48,6 +48,8 @@ public class Model {
 
     private transient boolean culling = false;
     private transient boolean occluding = false;
+    /** Every face has a cullface, so the model renders nothing when all six neighbours are culling. */
+    private transient boolean cullfaced = true;
 
     public Model(Map<String, TextureVariable> textures) {
         this.textures.putAll(textures);
@@ -124,6 +126,13 @@ public class Model {
 
     public synchronized void calculateProperties(ResourcePool<Texture> texturePool) {
         if (elements == null) return;
+        for (Element element : elements) {
+            if (element == null) continue;
+            for (Face face : element.getFaces().values()) {
+                if (face.getCullface() == null) cullfaced = false;
+            }
+        }
+
         for (Element element : elements) {
             if (element != null && element.isFullCube()) {
                 occluding = true;

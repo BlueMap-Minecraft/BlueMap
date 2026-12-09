@@ -331,6 +331,10 @@ public class ResourcePack extends Pack {
             model.calculateProperties(textures);
         }
 
+        for (BlockState blockState : blockStates.values()) {
+            blockState.calculateProperties(models);
+        }
+
     }
 
     private Set<Key> collectUsedTextureKeys() {
