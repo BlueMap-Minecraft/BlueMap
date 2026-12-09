@@ -107,7 +107,7 @@ public class ForgeMod implements Server {
         BrigadierBridge.createCommandNodes(
                 Commands.create(pluginInstance),
                 new BrigadierExecutionHandler(pluginInstance),
-                (CommandSourceStack forgeSource) -> new ForgeCommandSource(this, forgeSource)
+                new ForgeBrigadierAdapter((CommandSourceStack forgeSource) -> new ForgeCommandSource(this, forgeSource))
         ).forEach(event.getDispatcher().getRoot()::addChild);
     }
 
