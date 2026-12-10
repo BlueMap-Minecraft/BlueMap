@@ -76,64 +76,70 @@ export class LowresTileLoader {
             this.textureLoader.setRevalidatedUrls(revalidatedUrls);
             this.textureLoader.load(tileUrl,
                 async texture => {
-                    texture.anisotropy = 1;
-                    texture.generateMipmaps = false;
-                    texture.magFilter = NearestFilter;
-                    texture.minFilter = texture.generateMipmaps ? NearestMipMapLinearFilter : NearestFilter;
-                    texture.wrapS = ClampToEdgeWrapping;
-                    texture.wrapT = ClampToEdgeWrapping;
-                    texture.flipY = false;
-                    texture.flatShading = true;
+                    try {
+                        texture.anisotropy = 1;
+                        texture.generateMipmaps = false;
+                        texture.magFilter = NearestFilter;
+                        texture.minFilter = texture.generateMipmaps ? NearestMipMapLinearFilter : NearestFilter;
+                        texture.wrapS = ClampToEdgeWrapping;
+                        texture.wrapT = ClampToEdgeWrapping;
+                        texture.flipY = false;
+                        texture.flatShading = true;
 
-                    await this.loadBlocker();
-                    if (cancelCheck()){
+                        await this.loadBlocker();
+                        if (cancelCheck()){
+                            texture.dispose();
+                            reject({status: "cancelled"});
+                            return;
+                        }
+
+                        const scale = Math.pow(this.tileSettings.lodFactor, this.lod - 1);
+
+                        let material = new ShaderMaterial({
+                            uniforms: {
+                                ...this.uniforms,
+                                tileSize: {
+                                    value: new Vector2(this.tileSettings.tileSize.x, this.tileSettings.tileSize.z)
+                                },
+                                textureSize: {
+                                    value: new Vector2(texture.image.width, texture.image.height)
+                                },
+                                textureImage: {
+                                    type: 't',
+                                    value: texture
+                                },
+                                lod: {
+                                    value: this.lod
+                                },
+                                lodScale: {
+                                    value: scale
+                                }
+                            },
+                            vertexShader: this.vertexShader,
+                            fragmentShader: this.fragmentShader,
+                            depthWrite: true,
+                            depthTest: true,
+                            vertexColors: true,
+                            side: FrontSide,
+                            wireframe: false,
+                        });
+
+                        let object = new Mesh(this.geometry, material);
+
+                        object.position.set(tileX * this.tileSettings.tileSize.x * scale, 0, tileZ * this.tileSettings.tileSize.z * scale);
+                        object.scale.set(scale, 1, scale);
+
+                        object.userData.tileUrl = tileUrl;
+                        object.userData.tileType = "lowres";
+
+                        object.updateMatrixWorld(true);
+
+                        resolve(object);
+                    } catch (error) {
                         texture.dispose();
-                        reject({status: "cancelled"});
-                        return;
+                        console.warn(`Failed to load lowres tile '${tileUrl}':`, error);
+                        reject(error);
                     }
-
-                    const scale = Math.pow(this.tileSettings.lodFactor, this.lod - 1);
-
-                    let material = new ShaderMaterial({
-                        uniforms: {
-                            ...this.uniforms,
-                            tileSize: {
-                                value: new Vector2(this.tileSettings.tileSize.x, this.tileSettings.tileSize.z)
-                            },
-                            textureSize: {
-                                value: new Vector2(texture.image.width, texture.image.height)
-                            },
-                            textureImage: {
-                                type: 't',
-                                value: texture
-                            },
-                            lod: {
-                                value: this.lod
-                            },
-                            lodScale: {
-                                value: scale
-                            }
-                        },
-                        vertexShader: this.vertexShader,
-                        fragmentShader: this.fragmentShader,
-                        depthWrite: true,
-                        depthTest: true,
-                        vertexColors: true,
-                        side: FrontSide,
-                        wireframe: false,
-                    });
-
-                    let object = new Mesh(this.geometry, material);
-
-                    object.position.set(tileX * this.tileSettings.tileSize.x * scale, 0, tileZ * this.tileSettings.tileSize.z * scale);
-                    object.scale.set(scale, 1, scale);
-
-                    object.userData.tileUrl = tileUrl;
-                    object.userData.tileType = "lowres";
-
-                    object.updateMatrixWorld(true);
-
-                    resolve(object);
                 },
                 undefined,
                 reject

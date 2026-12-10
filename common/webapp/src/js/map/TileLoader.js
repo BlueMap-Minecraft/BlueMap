@@ -77,29 +77,33 @@ export class TileLoader {
             this.fileLoader.setRevalidatedUrls(revalidatedUrls);
             this.fileLoader.load(tileUrl,
                 async data => {
+                    try {
+                        await this.loadBlocker();
+                        if (cancelCheck()){
+                            reject({status: "cancelled"});
+                            return;
+                        }
 
-                    await this.loadBlocker();
-                    if (cancelCheck()){
-                        reject({status: "cancelled"});
-                        return;
+                        let geometry = this.bufferGeometryLoader.parse(data);
+
+                        let object = new Mesh(geometry, this.material);
+
+                        let tileSize = this.tileSettings.tileSize;
+                        let translate = this.tileSettings.translate;
+                        let scale = this.tileSettings.scale;
+                        object.position.set(tileX * tileSize.x + translate.x, 0, tileZ * tileSize.z + translate.z);
+                        object.scale.set(scale.x, 1, scale.z);
+
+                        object.userData.tileUrl = tileUrl;
+                        object.userData.tileType = "hires";
+
+                        object.updateMatrixWorld(true);
+
+                        resolve(object);
+                    } catch (error) {
+                        console.warn(`Failed to load hires tile '${tileUrl}':`, error);
+                        reject(error);
                     }
-
-                    let geometry = this.bufferGeometryLoader.parse(data);
-
-                    let object = new Mesh(geometry, this.material);
-
-                    let tileSize = this.tileSettings.tileSize;
-                    let translate = this.tileSettings.translate;
-                    let scale = this.tileSettings.scale;
-                    object.position.set(tileX * tileSize.x + translate.x, 0, tileZ * tileSize.z + translate.z);
-                    object.scale.set(scale.x, 1, scale.z);
-
-                    object.userData.tileUrl = tileUrl;
-                    object.userData.tileType = "hires";
-
-                    object.updateMatrixWorld(true);
-
-                    resolve(object);
                 },
                 () => {},
                 reject
