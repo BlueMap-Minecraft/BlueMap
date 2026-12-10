@@ -2,12 +2,13 @@
 
 // !!! SET YOUR SQL-CONNECTION SETTINGS HERE: !!!
 
-$driver   = 'mysql'; // 'mysql' (MySQL) or 'pgsql' (PostgreSQL)
-$hostname = '127.0.0.1';
-$port     = 3306;
-$username = 'root';
-$password = '';
-$database = 'bluemap';
+$driver      = 'mysql'; // 'mysql' (MySQL) or 'pgsql' (PostgreSQL)
+$hostname    = '127.0.0.1';
+$port        = 3306;
+$username    = 'root';
+$password    = '';
+$database    = 'bluemap';
+$tablePrefix = 'bluemap_';
 
 // !!! END - DONT CHANGE ANYTHING AFTER THIS LINE !!!
 
@@ -168,12 +169,12 @@ if (startsWith($path, "/maps/")) {
         try {
             $statement = $sql->prepare("
                 SELECT d.data, c.key
-                FROM bluemap_grid_storage_data d
-                INNER JOIN bluemap_map m
+                FROM {$tablePrefix}grid_storage_data d
+                INNER JOIN {$tablePrefix}map m
                  ON d.map = m.id
-                INNER JOIN bluemap_grid_storage s
+                INNER JOIN {$tablePrefix}grid_storage s
                  ON d.storage = s.id
-                INNER JOIN bluemap_compression c
+                INNER JOIN {$tablePrefix}compression c
                  ON d.compression = c.id
                 WHERE m.map_id = :map_id
                  AND s.key = :storage
@@ -221,12 +222,12 @@ if (startsWith($path, "/maps/")) {
         try {
             $statement = $sql->prepare("
                 SELECT d.data, c.key
-                FROM bluemap_item_storage_data d
-                INNER JOIN bluemap_map m
+                FROM {$tablePrefix}item_storage_data d
+                INNER JOIN {$tablePrefix}map m
                  ON d.map = m.id
-                INNER JOIN bluemap_item_storage s
+                INNER JOIN {$tablePrefix}item_storage s
                  ON d.storage = s.id
-                INNER JOIN bluemap_compression c
+                INNER JOIN {$tablePrefix}compression c
                  ON d.compression = c.id
                 WHERE m.map_id = :map_id
                  AND s.key = :storage
