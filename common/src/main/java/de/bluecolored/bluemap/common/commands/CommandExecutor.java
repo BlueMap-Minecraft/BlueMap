@@ -78,7 +78,8 @@ public class CommandExecutor {
                             .color(NEGATIVE_COLOR));
                     return 0;
                 })
-                .completeOnTimeout(1, 100, TimeUnit.MILLISECONDS)
+                .copy() // copy so the exception-handler above always runs, even after timeout below
+                .completeOnTimeout(1, 100, TimeUnit.MILLISECONDS) // block at most 100ms to give RCON sources a chance to receive responses
                 .thenApply(code -> new ExecutionResult(code, false))
                 .join();
     }

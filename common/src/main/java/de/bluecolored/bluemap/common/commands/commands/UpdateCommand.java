@@ -36,12 +36,13 @@ import de.bluecolored.bluemap.common.rendermanager.MapUpdatePreparationTask;
 import de.bluecolored.bluemap.common.rendermanager.RenderTask;
 import de.bluecolored.bluemap.common.rendermanager.TileUpdateStrategy;
 import de.bluecolored.bluemap.common.serverinterface.CommandSource;
+import de.bluecolored.bluemap.core.BlueMap;
+import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.map.BmMap;
 import de.bluecolored.bluemap.core.world.World;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -59,7 +60,7 @@ public class UpdateCommand {
     @Command("")
     @Permission("bluemap.update")
     @WithWorld
-    public boolean update(CommandSource source, World world) throws IOException {
+    public boolean update(CommandSource source, World world) {
         return update(source, world, null, null);
     }
 
@@ -72,7 +73,7 @@ public class UpdateCommand {
             World world,
             Vector3d position,
             @Argument("radius") int radius
-    ) throws IOException {
+    ) {
         return update(source, world, position.toVector2(true).toInt(), radius);
     }
 
@@ -85,7 +86,7 @@ public class UpdateCommand {
             @Argument("x") int x,
             @Argument("z") int z,
             @Argument("radius") int radius
-    ) throws IOException {
+    ) {
         return update(source, world, new Vector2i(x, z), radius);
     }
 
@@ -94,7 +95,7 @@ public class UpdateCommand {
     public boolean update(
             CommandSource source,
             @Argument("map") BmMap map
-    ) throws IOException {
+    ) {
         return update(source, map.getWorld(), List.of(map), null, null);
     }
 
@@ -108,7 +109,7 @@ public class UpdateCommand {
             Vector3d position,
             @Argument("map") BmMap map,
             @Argument("radius") int radius
-    ) throws IOException {
+    ) {
         if (!map.getWorld().equals(world)) {
             source.sendMessage(text("The map does not belong to the same world you are currently in!")
                     .color(NEGATIVE_COLOR));
@@ -126,14 +127,14 @@ public class UpdateCommand {
             @Argument("x") int x,
             @Argument("z") int z,
             @Argument("radius") int radius
-    ) throws IOException {
+    ) {
         return update(source, map.getWorld(), List.of(map), new Vector2i(x, z), radius);
     }
 
     private boolean update(
             CommandSource source, World world,
             @Nullable Vector2i center, @Nullable Integer radius
-    ) throws IOException {
+    ) {
         // find maps for world
         List<BmMap> maps = new ArrayList<>();
         for (BmMap map : plugin.getBlueMap().getMaps().values()) {
@@ -155,26 +156,40 @@ public class UpdateCommand {
     private boolean update(
             CommandSource source, World world, Collection<BmMap> maps,
             @Nullable Vector2i center, @Nullable Integer radius
-    ) throws IOException {
+    ) {
         source.sendMessage(text("Creating update-tasks ...").color(INFO_COLOR));
-        plugin.flushWorldUpdates(world);
-        plugin.getRenderManager().scheduleRenderTasksNext(maps.stream()
-                .map(map -> MapUpdatePreparationTask.builder()
-                        .map(map)
-                        .center(center)
-                        .radius(radius)
-                        .force(updateStrategy)
-                        .taskConsumer(plugin.getRenderManager()::scheduleRenderTask)
-                        .build())
-                .peek(task -> source.sendMessage(format("Created new update-task for map %",
-                        formatMap(task.getMap()).color(HIGHLIGHT_COLOR)
-                ).color(POSITIVE_COLOR)))
-                .toArray(RenderTask[]::new));
-        source.sendMessage(format("Use % to see the progress",
-                command("/bluemap").color(HIGHLIGHT_COLOR)
-        ).color(BASE_COLOR));
+        BlueMap.THREAD_POOL.execute(() -> updateSync(source, world, maps, center, radius));
         return true;
     }
 
+    private void updateSync(
+            CommandSource source, World world, Collection<BmMap> maps,
+            @Nullable Vector2i center, @Nullable Integer radius
+    ) {
+        try {
+            plugin.flushWorldUpdates(world);
+            plugin.getRenderManager().scheduleRenderTasksNext(maps.stream()
+                    .map(map -> MapUpdatePreparationTask.builder()
+                            .map(map)
+                            .center(center)
+                            .radius(radius)
+                            .force(updateStrategy)
+                            .taskConsumer(plugin.getRenderManager()::scheduleRenderTask)
+                            .build())
+                    .peek(task -> source.sendMessage(format("Created new update-task for map %",
+                            formatMap(task.getMap()).color(HIGHLIGHT_COLOR)
+                    ).color(POSITIVE_COLOR)))
+                    .toArray(RenderTask[]::new));
+            source.sendMessage(format("Use % to see the progress",
+                    command("/bluemap").color(HIGHLIGHT_COLOR)
+            ).color(BASE_COLOR));
+        } catch (Exception ex) {
+            Logger.global.logError("Failed to create update-tasks", ex);
+            source.sendMessage(lines(
+                    text("Failed to create update-tasks!").color(NEGATIVE_COLOR),
+                    text("Check the console for a detailed error.").color(BASE_COLOR)
+            ));
+        }
+    }
 
 }
