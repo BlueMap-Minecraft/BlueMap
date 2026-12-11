@@ -45,6 +45,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -111,7 +112,7 @@ public class MapUpdateService extends Thread {
                 Duration delay = Instant.now().until(lastFullUpdate.plus(fullUpdateInterval));
                 if (delay.isNegative()) delay = Duration.ZERO;
                 fullUpdateTask = BlueMap.SCHEDULER.scheduleAtFixedRate(
-                        this::fullUpdate,
+                        () -> BlueMap.THREAD_POOL.execute(this::fullUpdate),
                         delay.toMillis(), fullUpdateInterval.toMillis(), TimeUnit.MILLISECONDS
                 );
             }
@@ -119,7 +120,7 @@ public class MapUpdateService extends Thread {
             if (!closed && regionCheckInterval.isPositive()) {
                 long interval = regionCheckInterval.toMillis();
                 regionCheckTask = BlueMap.SCHEDULER.scheduleWithFixedDelay(
-                        this::checkRegions,
+                        () -> BlueMap.THREAD_POOL.execute(this::checkRegions),
                         0, interval, TimeUnit.MILLISECONDS
                 );
             }
@@ -185,7 +186,11 @@ public class MapUpdateService extends Thread {
         }
     }
 
+    private final AtomicBoolean regionCheckRunning = new AtomicBoolean(false);
     private void checkRegions() {
+        // skip if the previous check is still running
+        if (!regionCheckRunning.compareAndSet(false, true)) return;
+
         try {
             World world = map.getWorld();
             Grid regionGrid = world.getRegionGrid();
@@ -217,6 +222,8 @@ public class MapUpdateService extends Thread {
             }
         } catch (Exception ex) {
             Logger.global.logError("Exception trying to check region-files of map '" + map.getId() + "' for changes.", ex);
+        } finally {
+            regionCheckRunning.set(false);
         }
     }
 
