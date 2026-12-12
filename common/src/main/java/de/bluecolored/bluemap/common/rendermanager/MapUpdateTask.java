@@ -56,7 +56,8 @@ public final class MapUpdateTask extends CombinedRenderTask implements MapRender
 
     @Override
     public Serialized serialize() {
-        return new Serialized(map, getTasks(), getCurrentTaskIndex());
+        List<RenderTask> tasks = getTasks();
+        return new Serialized(map, tasks.subList(this.getCurrentTaskIndex(), tasks.size()), 0);
     }
 
     @AllArgsConstructor
