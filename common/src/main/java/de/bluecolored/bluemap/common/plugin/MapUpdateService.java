@@ -127,11 +127,17 @@ public class MapUpdateService extends Thread {
         }
 
         try {
-            while (!closed)
-                this.watchService.take().forEach(this::updateRegion);
+            while (!closed) {
+                try {
+                    this.watchService.take().forEach(this::updateRegion);
+                } catch (IOException e) {
+                    Logger.global.logError("Exception trying to watch map '" + map.getId() + "' for updates.", e);
+
+                    //noinspection BusyWait: On error, wait a minute until we retry
+                    Thread.sleep(60000);
+                }
+            }
         } catch (WatchService.ClosedException ignore) {
-        } catch (IOException e) {
-            Logger.global.logError("Exception trying to watch map '" + map.getId() + "' for updates.", e);
         } catch (InterruptedException iex) {
             Thread.currentThread().interrupt();
         } finally {
@@ -228,14 +234,15 @@ public class MapUpdateService extends Thread {
     }
 
     public synchronized void close() {
-        this.closed = true;
-        this.interrupt();
-
         if (this.fullUpdateTask != null) this.fullUpdateTask.cancel(false);
         if (this.regionCheckTask != null) this.regionCheckTask.cancel(false);
 
         this.scheduledUpdates.values().forEach(task -> task.cancel(false));
+        List.copyOf(this.scheduledUpdates.keySet()).forEach(this::scheduleRegionUpdate);
         this.scheduledUpdates.clear();
+
+        this.closed = true;
+        this.interrupt();
 
         try {
             this.watchService.close();

@@ -40,7 +40,8 @@ public class MCAWorldRegionWatchService implements WatchService<Vector2i> {
 
     private final Path regionFolder;
     private final java.nio.file.WatchService watchService;
-    private boolean initialized;
+
+    private volatile boolean initialized;
 
     public MCAWorldRegionWatchService(Path regionFolder) throws IOException {
         this.regionFolder = regionFolder;
@@ -123,7 +124,7 @@ public class MCAWorldRegionWatchService implements WatchService<Vector2i> {
                     .filter(Objects::nonNull)
                     .toList();
         } finally {
-            key.reset();
+            if (!key.reset()) initialized = false;
         }
     }
 

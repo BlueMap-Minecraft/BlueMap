@@ -344,17 +344,6 @@ public class Plugin implements ServerEventListener {
                     timer.schedule(savePlayersTask, TimeUnit.SECONDS.toMillis(writePlayersInterval), TimeUnit.SECONDS.toMillis(writePlayersInterval));
                 }
 
-                //periodically restart the file-watchers
-                TimerTask fileWatcherRestartTask = new TimerTask() {
-                    @Override
-                    public void run() {
-                        mapUpdateServices.values().forEach(MapUpdateService::close);
-                        mapUpdateServices.clear();
-                        initMapUpdateTasks();
-                    }
-                };
-                timer.schedule(fileWatcherRestartTask, TimeUnit.HOURS.toMillis(1), TimeUnit.HOURS.toMillis(1));
-
                 //update all (non frozen) maps
                 Duration fullUpdateInterval = coreConfig.getFullUpdateInterval();
                 if (fullUpdateInterval.isPositive()) {
