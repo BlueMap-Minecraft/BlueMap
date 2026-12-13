@@ -30,7 +30,6 @@ import de.bluecolored.bluemap.common.serverinterface.Server;
 import de.bluecolored.bluemap.common.serverinterface.ServerWorld;
 import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.world.World;
-import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.StringWriter;
@@ -43,8 +42,6 @@ public class LivePlayersDataSupplier implements Supplier<String> {
     private final LivePlayerInfoTransformer playerInfoTransformer;
     private final boolean hidePlayersOnDifferentWorld;
 
-    private transient @Nullable ServerWorld serverWorld;
-
     public LivePlayersDataSupplier(Server server, World world, LivePlayerInfoTransformer playerInfoTransformer, boolean hidePlayersOnDifferentWorld) {
         this.server = server;
         this.world = world;
@@ -54,8 +51,7 @@ public class LivePlayersDataSupplier implements Supplier<String> {
 
     @Override
     public String get() {
-        if (serverWorld == null)
-            serverWorld = server.getServerWorld(world).orElse(null);
+        ServerWorld serverWorld = server.getServerWorld(world).orElse(null);
 
         try (StringWriter jsonString = new StringWriter();
             JsonWriter json = new JsonWriter(jsonString)) {

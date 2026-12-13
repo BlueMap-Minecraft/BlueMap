@@ -24,9 +24,7 @@
  */
 package de.bluecolored.bluemap.common.serverinterface;
 
-import com.github.benmanes.caffeine.cache.Cache;
 import de.bluecolored.bluemap.common.debug.DebugDump;
-import de.bluecolored.bluemap.core.util.Caches;
 import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.util.Tristate;
 import de.bluecolored.bluemap.core.world.BlockState;
@@ -41,11 +39,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface Server {
-
-    Cache<World, Optional<ServerWorld>> SERVER_WORLD_CACHE = Caches.with()
-            .weakKeys()
-            .weakValues()
-            .build();
 
     @DebugDump
     @Nullable String getMinecraftVersion();
@@ -74,18 +67,16 @@ public interface Server {
      * Returns the correct {@link ServerWorld} for a {@link World} if there is any.
      */
     default Optional<ServerWorld> getServerWorld(World world) {
-        return SERVER_WORLD_CACHE.get(world, w -> {
-            if (w instanceof MCAWorld mcaWorld) {
-                return getLoadedServerWorlds().stream()
-                        .filter(serverWorld ->
-                                serverWorld.getWorldFolder().toAbsolutePath().normalize()
-                                        .equals(mcaWorld.getWorldFolder().toAbsolutePath().normalize()) &&
-                                        serverWorld.getDimension().equals(mcaWorld.getDimension())
-                        )
-                        .findAny();
-            }
-            return Optional.empty();
-        });
+        if (world instanceof MCAWorld mcaWorld) {
+            return getLoadedServerWorlds().stream()
+                    .filter(serverWorld ->
+                            serverWorld.getWorldFolder().toAbsolutePath().normalize()
+                                    .equals(mcaWorld.getWorldFolder().toAbsolutePath().normalize()) &&
+                                    serverWorld.getDimension().equals(mcaWorld.getDimension())
+                    )
+                    .findAny();
+        }
+        return Optional.empty();
     }
 
     /**
