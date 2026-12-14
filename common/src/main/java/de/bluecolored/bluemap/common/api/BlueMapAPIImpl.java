@@ -53,7 +53,6 @@ public class BlueMapAPIImpl extends BlueMapAPI {
     private final @Nullable RenderManagerImpl renderManagerImpl;
     private final @Nullable PluginImpl pluginImpl;
 
-    private final LoadingCache<Object, Optional<BlueMapWorld>> worldCache;
     private final LoadingCache<String, Optional<BlueMapMap>> mapCache;
 
     public BlueMapAPIImpl(Plugin plugin) {
@@ -68,9 +67,6 @@ public class BlueMapAPIImpl extends BlueMapAPI {
         this.webAppImpl = new WebAppImpl(blueMapService, plugin);
         this.pluginImpl = plugin != null ? new PluginImpl(plugin) : null;
 
-        this.worldCache = Caches.with()
-                .weakKeys()
-                .build(this::getWorldUncached);
         this.mapCache = Caches.with()
                 .weakKeys()
                 .build(this::getMapUncached);
@@ -98,10 +94,6 @@ public class BlueMapAPIImpl extends BlueMapAPI {
 
     @Override
     public Optional<BlueMapWorld> getWorld(@NonNull Object world) {
-        return worldCache.get(world);
-    }
-
-    public Optional<BlueMapWorld> getWorldUncached(Object world) {
 
         if (world instanceof String) {
             var coreWorld = blueMapService.getWorlds().get(world);
