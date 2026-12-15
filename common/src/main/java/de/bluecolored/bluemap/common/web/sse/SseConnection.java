@@ -22,7 +22,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  */
-package de.bluecolored.bluemap.common.web;
+package de.bluecolored.bluemap.common.web.sse;
 
 import java.io.Closeable;
 import java.io.IOException;

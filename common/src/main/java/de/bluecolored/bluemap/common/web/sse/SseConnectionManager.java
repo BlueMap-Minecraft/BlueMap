@@ -22,7 +22,12 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  */
-package de.bluecolored.bluemap.common.web;
+package de.bluecolored.bluemap.common.web.sse;
+
+import de.bluecolored.bluemap.common.web.http.HttpGetHandler;
+import de.bluecolored.bluemap.common.web.http.HttpRequest;
+import de.bluecolored.bluemap.common.web.http.HttpResponse;
+import de.bluecolored.bluemap.common.web.http.HttpStatusCode;
 
 import java.io.Closeable;
 import java.io.IOException;
@@ -37,7 +42,7 @@ import java.util.function.Consumer;
  * Broadcasting just queues events into each managed {@link SseConnection} without
  * blocking so a slow or stuck client only affects itself.
  */
-public class SseConnectionManager implements Closeable {
+public class SseConnectionManager extends HttpGetHandler implements Closeable {
 
     private final Set<SseConnection> connections = ConcurrentHashMap.newKeySet();
     private volatile boolean closed;
@@ -101,6 +106,22 @@ public class SseConnectionManager implements Closeable {
         for (SseConnection conn : connections) {
             conn.enqueue(event);
         }
+    }
+
+    @Override
+    public HttpResponse handleGet(HttpRequest request) {
+        HttpResponse response = new HttpResponse(HttpStatusCode.OK);
+        response.setHeader("Content-Type", "text/event-stream");
+        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("Cloudflare-CDN-Cache-Control", "no-store");
+        response.setHeader("CDN-Cache-Control", "no-store");
+        response.setHeader("Surrogate-Control", "no-store");
+
+        // attempt to turn off buffering in upstream proxy
+        response.setHeader("X-Accel-Buffering", "no");
+
+        response.setBody(this::handleConnection);
+        return response;
     }
 
     /**

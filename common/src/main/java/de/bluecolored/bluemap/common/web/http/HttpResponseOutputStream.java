@@ -47,8 +47,7 @@ public class HttpResponseOutputStream implements Closeable {
         // headers
         if (streamWriter != null) {
             response.setHeader("Transfer-Encoding","chunked");
-        } else {
-            response.setHeader("Content-Length", "0");
+            response.removeHeader("Content-Length");
         }
         for (HttpHeader header : response.getHeaders().values()) {
             writeLine(header.getKey() + ": " + header.getValue());

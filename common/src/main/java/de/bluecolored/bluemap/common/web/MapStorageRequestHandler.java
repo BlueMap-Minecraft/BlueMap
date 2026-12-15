@@ -44,14 +44,14 @@ import java.util.regex.Pattern;
 
 @RequiredArgsConstructor
 @Getter @Setter
-public class MapStorageRequestHandler implements HttpRequestHandler {
+public class MapStorageRequestHandler extends HttpGetHandler {
 
     private static final Pattern TILE_PATTERN = Pattern.compile("tiles/([\\d/]+)/x(-?[\\d/]+)z(-?[\\d/]+).*");
 
     private @NonNull MapStorage mapStorage;
 
     @Override
-    public HttpResponse handle(HttpRequest request) {
+    public HttpResponse handleGet(HttpRequest request) {
         String path = request.getPath();
 
         //normalize path

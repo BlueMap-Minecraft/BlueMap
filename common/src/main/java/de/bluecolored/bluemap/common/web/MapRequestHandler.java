@@ -24,13 +24,11 @@
  */
 package de.bluecolored.bluemap.common.web;
 
-import de.bluecolored.bluemap.common.web.http.HttpResponse;
-import de.bluecolored.bluemap.common.web.http.HttpStatusCode;
+import com.flowpowered.math.vector.Vector2i;
+import de.bluecolored.bluemap.common.web.sse.SseConnectionManager;
 import de.bluecolored.bluemap.core.map.BmMap;
 import de.bluecolored.bluemap.core.storage.MapStorage;
 import org.jetbrains.annotations.Nullable;
-
-import com.flowpowered.math.vector.Vector2i;
 
 import java.io.Closeable;
 import java.util.function.Consumer;
@@ -38,7 +36,7 @@ import java.util.function.Supplier;
 
 public class MapRequestHandler extends RoutingRequestHandler implements Closeable {
 
-    private final SseConnectionManager sseConnections = new SseConnectionManager();
+    private final SseConnectionManager sse = new SseConnectionManager();
 
     private @Nullable LiveDataSupplierBroadcaster<String> markerDataBroadcaster;
     private @Nullable LiveDataSupplierBroadcaster<String> playerDataBroadcaster;
@@ -70,21 +68,7 @@ public class MapRequestHandler extends RoutingRequestHandler implements Closeabl
         mount("/", new MapStorageRequestHandler(mapStorage));
 
         if (useSSE) {
-            route("/live/sse", _ -> {
-                HttpResponse response = new HttpResponse(HttpStatusCode.OK);
-                response.setHeader("Content-Type", "text/event-stream");
-                response.setHeader("Cache-Control", "no-store");
-                response.setHeader("Cloudflare-CDN-Cache-Control", "no-store");
-                response.setHeader("CDN-Cache-Control", "no-store");
-                response.setHeader("Surrogate-Control", "no-store");
-
-                // attempt to turn off buffering in upstream proxy
-                response.setHeader("X-Accel-Buffering", "no");
-
-
-                response.setBody(sseConnections::handleConnection);
-                return response;
-            });
+            route("/live/sse", sse);
         }
 
         if (liveMarkerDataSupplier != null) {
@@ -105,7 +89,7 @@ public class MapRequestHandler extends RoutingRequestHandler implements Closeabl
      * only if the SSE manager has a connection.
      */
     private void registerSseCallback(LiveDataSupplierBroadcaster<String> broadcaster, Consumer<String> callback){
-        sseConnections.addHasConnectionsListener(hasConnections -> {
+        sse.addHasConnectionsListener(hasConnections -> {
             if (hasConnections) {
                 broadcaster.addUpdateListener(callback);
             } else {
@@ -116,20 +100,20 @@ public class MapRequestHandler extends RoutingRequestHandler implements Closeabl
 
     private void onTileUpdate(Vector2i tile, int lod) {
         // since the data is all ints there's no escaping issues so just build the JSON the hacky fast way
-        sseConnections.broadcast("tile", "{\"x\":" + tile.getX() + ",\"y\":" + tile.getY() + ",\"lod\":" + lod + "}");
+        sse.broadcast("tile", "{\"x\":" + tile.getX() + ",\"y\":" + tile.getY() + ",\"lod\":" + lod + "}");
     }
 
     private void onPlayerUpdate(String data) {
-        sseConnections.broadcast("player", data);
+        sse.broadcast("player", data);
     }
 
     private void onMarkerUpdate(String data) {
-        sseConnections.broadcast("marker", data);
+        sse.broadcast("marker", data);
     }
 
     @Override
     public void close() {
-        sseConnections.close();
+        sse.close();
         if (markerDataBroadcaster != null) markerDataBroadcaster.close();
         if (playerDataBroadcaster != null) playerDataBroadcaster.close();
         super.close();

@@ -24,8 +24,8 @@
  */
 package de.bluecolored.bluemap.common.web;
 
+import de.bluecolored.bluemap.common.web.http.HttpGetHandler;
 import de.bluecolored.bluemap.common.web.http.HttpRequest;
-import de.bluecolored.bluemap.common.web.http.HttpRequestHandler;
 import de.bluecolored.bluemap.common.web.http.HttpResponse;
 import de.bluecolored.bluemap.common.web.http.HttpStatusCode;
 import lombok.Getter;
@@ -37,12 +37,12 @@ import java.util.function.Supplier;
 
 @Getter @Setter
 @RequiredArgsConstructor
-public class JsonDataRequestHandler implements HttpRequestHandler {
+public class JsonDataRequestHandler extends HttpGetHandler {
 
     private final @NonNull Supplier<String> dataSupplier;
 
     @Override
-    public HttpResponse handle(HttpRequest request) {
+    public HttpResponse handleGet(HttpRequest request) {
         HttpResponse response = new HttpResponse(HttpStatusCode.OK);
         response.setHeader("Content-Type", "application/json");
         response.setHeader("Cache-Control", "no-store");

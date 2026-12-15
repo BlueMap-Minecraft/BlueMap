@@ -42,7 +42,7 @@ import java.time.format.DateTimeParseException;
 import java.util.concurrent.TimeUnit;
 
 @Getter @Setter
-public class FileRequestHandler implements HttpRequestHandler {
+public class FileRequestHandler extends HttpGetHandler {
 
     private @NonNull Path webRoot;
 
@@ -51,10 +51,7 @@ public class FileRequestHandler implements HttpRequestHandler {
     }
 
     @Override
-    public HttpResponse handle(HttpRequest request) {
-        if (!request.getMethod().equalsIgnoreCase("GET"))
-            return new HttpResponse(HttpStatusCode.BAD_REQUEST);
-
+    public HttpResponse handleGet(HttpRequest request) {
         try {
             return generateResponse(request);
         } catch (IOException e) {

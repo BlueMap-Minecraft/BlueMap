@@ -45,7 +45,7 @@ public class HttpConnection implements Runnable {
 
     public HttpConnection(Socket socket, HttpRequestHandler requestHandler) throws IOException {
         this.socket = socket;
-        this.requestHandler = requestHandler;
+        this.requestHandler = new HttpResponseValidation(requestHandler);
 
         this.requestIn = new HttpRequestInputStream(new BufferedInputStream(socket.getInputStream()), socket.getInetAddress());
         this.responseOut = new HttpResponseOutputStream(new BufferedOutputStream(socket.getOutputStream()));

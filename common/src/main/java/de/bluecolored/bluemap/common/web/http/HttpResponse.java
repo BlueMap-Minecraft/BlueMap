@@ -43,8 +43,12 @@ public class HttpResponse implements Closeable, HttpHeaderCarrier {
 
     private @NonNull String version = "HTTP/1.1";
     private @NonNull HttpStatusCode statusCode;
-    private @NonNull @Singular Map<String, HttpHeader> headers = new LinkedHashMap<>();
+    private final @NonNull Map<String, HttpHeader> headers = new LinkedHashMap<>();
     private @Nullable HttpResponseStreamWriter body;
+
+    public void clearBody() {
+        setBody((HttpResponseStreamWriter) null);
+    }
 
     public void setBody(@Nullable InputStream body) {
         setBody(body == null ? null : asStreamWriter(body));

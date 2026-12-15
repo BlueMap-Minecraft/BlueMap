@@ -44,6 +44,7 @@ public enum HttpStatusCode {
     UNAUTHORIZED (401, "Unauthorized"),
     FORBIDDEN (403, "Forbidden"),
     NOT_FOUND (404, "Not Found"),
+    METHOD_NOT_ALLOWED (405, "Method Not Allowed"),
     CONTENT_TOO_LARGE (413, "Content Too Large"),
     REQUEST_HEADER_FIELDS_TOO_LARGE (431, "Request Header Fields Too Large"),
 
