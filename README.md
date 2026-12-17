@@ -50,16 +50,11 @@ You can find the compiled JAR files in `./build/release`.
 ### Issues
 You found a bug, have another issue?  
 First, make sure it's not on your end, if you are unsure you can always ask about it in our [Discord](https://bluecolo.red/map-discord).  
-If you are sure it's a bug on BlueMap's end, please create an issue [here](https://github.com/BlueMap-Minecraft/BlueMap/issues)!
+If you are sure it's a bug on BlueMap's end, you can create an issue [here](https://github.com/BlueMap-Minecraft/BlueMap/issues).
+Make sure to follow the [contributing guidelines](.github/CONTRIBUTING.md) when creating an issue.
 
 ### Contributing
-You are welcome to contribute!
-Just create a pull request with your changes :)
-
-**If you want to have your changes merged, make sure they are complete, documented and well tested!**
-
-Keep in mind that we have to maintain all new features and keep supporting them in the future.
-This means we always can decide to not accept a PR for any reason.
+See the [contributing guidelines](.github/CONTRIBUTING.md).
 
 ## Links
 **TODO-List:** https://github.com/orgs/BlueMap-Minecraft/projects/2  
