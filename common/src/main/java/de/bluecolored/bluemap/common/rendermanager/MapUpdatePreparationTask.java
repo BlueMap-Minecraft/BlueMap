@@ -36,6 +36,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -135,15 +136,17 @@ public class MapUpdatePreparationTask implements MapRenderTask {
         }
 
         Set<Vector2i> regions = new HashSet<>();
+        AtomicBoolean anyRegionFound = new AtomicBoolean(false);
 
         // update all regions in the world-files
         world.listRegions().stream()
+                .peek(_ -> anyRegionFound.set(true))
                 .filter(regionBoundsFilter)
                 .filter(regionRadiusFilter)
                 .forEach(regions::add);
 
         // no regions could mean the world might be configured incorrectly so we don't update anything to avoid accidentally deleting the entire map
-        if (regions.isEmpty()) {
+        if (!anyRegionFound.get()) {
             Logger.global.logWarning("No regions found in world '%s', update-task for map '%s' will not be created."
                     .formatted(map.getWorld().getId(), map.getId()));
             return Collections.emptyList();
@@ -153,7 +156,10 @@ public class MapUpdatePreparationTask implements MapRenderTask {
         // (they might have been rendered before but deleted now)
         if (map.getMapSettings().isCheckForRemovedRegions()) {
             try {
-                map.getMapRegionState().forEach((x, z, _) -> regions.add(new Vector2i(x, z)));
+                map.getMapRegionState().forEach((x, z, _) -> {
+                    Vector2i region = new Vector2i(x, z);
+                    if (regionRadiusFilter.test(region)) regions.add(region);
+                });
             } catch (IOException ex) {
                 Logger.global.logError("Failed to iterate over map region-state", ex);
             }
