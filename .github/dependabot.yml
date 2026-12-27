@@ -8,6 +8,9 @@ updates:
       - "api/**"
     schedule:
       interval: "weekly"
+    groups:
+      gradle:
+        patterns: [ "*" ]
     allow:
 
       # gradle
@@ -61,6 +64,9 @@ updates:
     directory: "/common/webapp"
     schedule:
       interval: "weekly"
+    groups:
+      npm:
+        patterns: [ "*" ]
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
@@ -69,6 +75,9 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      github-actions:
+        patterns: [ "*" ]
 
   - package-ecosystem: "gitsubmodule"
     directory: "/"
