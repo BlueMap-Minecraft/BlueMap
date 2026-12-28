@@ -39,6 +39,7 @@ import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
 import de.bluecolored.bluemap.core.storage.Storage;
 import de.bluecolored.bluemap.core.util.FileHelper;
 import de.bluecolored.bluemap.core.util.Key;
+import de.bluecolored.bluemap.core.util.ResourceUtil;
 import de.bluecolored.bluemap.core.world.BlockState;
 import de.bluecolored.bluemap.core.world.World;
 import de.bluecolored.bluemap.core.world.WorldLoader;
@@ -478,21 +479,7 @@ public class BlueMapService implements Closeable {
 
     @Override
     public void close() throws IOException {
-        IOException exception = null;
-
-        for (Storage storage : storages.values()) {
-            try {
-                if (storage != null) {
-                    storage.close();
-                }
-            } catch (IOException ex) {
-                if (exception == null) exception = ex;
-                else exception.addSuppressed(ex);
-            }
-        }
-
-        if (exception != null)
-            throw exception;
+        ResourceUtil.closeAll(storages.values());
     }
 
 }

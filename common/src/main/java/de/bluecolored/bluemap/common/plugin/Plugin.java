@@ -258,8 +258,8 @@ public class Plugin implements ServerEventListener {
                     try {
                         webServer = new HttpServer(
                                 "BlueMap-Webserver",
-                                new LoggingRequestHandler(
-                                        new BlueMapResponseModifier(webRequestHandler, webserverConfig.getAdditionalHeaders()),
+                                new BlueMapResponseHandler(webRequestHandler, webserverConfig.getAdditionalHeaders()),
+                                new WebLogger(
                                         webserverConfig.getLog().getFormat(),
                                         webLogger
                                 )

@@ -38,7 +38,6 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.concurrent.TimeUnit;
 
 @Getter @Setter
@@ -107,33 +106,16 @@ public class FileRequestHandler extends HttpGetHandler {
             return new HttpResponse(HttpStatusCode.FORBIDDEN);
         }
 
-        // check modified
-        long lastModified = Files.getLastModifiedTime(filePath).to(TimeUnit.MILLISECONDS);
-        HttpHeader modHeader = request.getHeader("If-Modified-Since");
-        if (modHeader != null){
-            try {
-                long since = Instant.from(DateTimeFormatter.RFC_1123_DATE_TIME.parse(modHeader.getValue())).toEpochMilli();
-                if (since + 1000 >= lastModified){
-                    return new HttpResponse(HttpStatusCode.NOT_MODIFIED);
-                }
-            } catch (DateTimeParseException ignored){}
-        }
-
-        //check ETag
-        String eTag =
-                Long.toHexString(Files.size(filePath)) +
-                Integer.toHexString(filePath.hashCode()) +
-                Long.toHexString(lastModified);
-        HttpHeader etagHeader = request.getHeader("If-None-Match");
-        if (etagHeader != null){
-            if(etagHeader.getValue().equals(eTag)) {
-                return new HttpResponse(HttpStatusCode.NOT_MODIFIED);
-            }
-        }
-
         //create response
         HttpResponse response = new HttpResponse(HttpStatusCode.OK);
-        response.setHeader("ETag", eTag);
+        long lastModified = Files.getLastModifiedTime(filePath).to(TimeUnit.MILLISECONDS);
+        ETag eTag = new ETag(
+                Long.toHexString(Files.size(filePath)) +
+                Integer.toHexString(filePath.hashCode()) +
+                Long.toHexString(lastModified),
+                true
+        );
+        response.setHeader("ETag", eTag.toString());
         if (lastModified > 0) response.setHeader("Last-Modified", DateTimeFormatter.RFC_1123_DATE_TIME.format(Instant
                 .ofEpochMilli(lastModified)
                 .atOffset(ZoneOffset.UTC)

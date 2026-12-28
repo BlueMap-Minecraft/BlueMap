@@ -25,8 +25,11 @@
 package de.bluecolored.bluemap.common.web.http;
 
 import de.bluecolored.bluemap.core.logger.Logger;
+import de.bluecolored.bluemap.core.util.ResourceUtil;
 import lombok.Getter;
+import lombok.NonNull;
 import lombok.Setter;
+import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.nio.channels.SocketChannel;
@@ -41,19 +44,22 @@ public class HttpServer extends Server {
     private static final int READ_TIMEOUT = (int) TimeUnit.SECONDS.toMillis(60);
 
     @Getter @Setter
-    private HttpRequestHandler requestHandler;
+    private @NonNull HttpRequestHandler requestHandler;
+    @Getter @Setter
+    private @NonNull HttpLogger logger;
     private final ExecutorService executor;
 
     private final AtomicInteger activeConnections = new AtomicInteger();
 
-    public HttpServer(String name, HttpRequestHandler requestHandler, ExecutorService executor) throws IOException {
+    public HttpServer(@NotNull String name, @NotNull HttpRequestHandler requestHandler, @NotNull HttpLogger logger, @NotNull ExecutorService executor) throws IOException {
         super(name);
         this.requestHandler = requestHandler;
         this.executor = executor;
+        this.logger = logger;
     }
 
-    public HttpServer(String name, HttpRequestHandler requestHandler) throws IOException {
-        this(name, requestHandler, Executors.newVirtualThreadPerTaskExecutor());
+    public HttpServer(@NotNull String name, @NotNull HttpRequestHandler requestHandler, @NotNull HttpLogger logger) throws IOException {
+        this(name, requestHandler, logger, Executors.newVirtualThreadPerTaskExecutor());
     }
 
     @Override
@@ -68,7 +74,7 @@ public class HttpServer extends Server {
         try {
             connection.socket().setSoTimeout(READ_TIMEOUT);
             connection.socket().setTcpNoDelay(true);
-            HttpConnection httpConnection = new HttpConnection(connection.socket(), requestHandler);
+            HttpConnection httpConnection = new HttpConnection(connection.socket(), requestHandler, logger);
             executor.execute(() -> {
                 try {
                     httpConnection.run();
@@ -82,4 +88,12 @@ public class HttpServer extends Server {
         }
     }
 
+    @Override
+    public void close() throws IOException {
+        ResourceUtil.closeAll(
+                super::close,
+                requestHandler,
+                logger
+        );
+    }
 }

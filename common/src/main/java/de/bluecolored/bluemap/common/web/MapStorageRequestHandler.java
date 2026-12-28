@@ -31,7 +31,7 @@ import de.bluecolored.bluemap.core.storage.GridStorage;
 import de.bluecolored.bluemap.core.storage.MapStorage;
 import de.bluecolored.bluemap.core.storage.compression.CompressedInputStream;
 import de.bluecolored.bluemap.core.storage.compression.Compression;
-import de.bluecolored.bluemap.core.util.stream.StreamUtil;
+import de.bluecolored.bluemap.core.util.ResourceUtil;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
@@ -79,7 +79,7 @@ public class MapStorageRequestHandler extends HttpGetHandler {
                 if (lod == 0) response.setHeader("Content-Type", "application/octet-stream");
                 else response.setHeader("Content-Type", "image/png");
 
-                return StreamUtil.closeOnError(in, data -> writeToResponse(data, response, request, requestGzipped));
+                return ResourceUtil.closeOnError(in, data -> writeToResponse(data, response, request, requestGzipped));
             }
 
             // provide meta-data
@@ -93,7 +93,7 @@ public class MapStorageRequestHandler extends HttpGetHandler {
             if (in != null){
                 HttpResponse response = new HttpResponse(HttpStatusCode.OK);
                 response.setHeader("Content-Type", ContentTypeRegistry.fromFileName(path));
-                return StreamUtil.closeOnError(in, data -> writeToResponse(data, response, request, requestGzipped));
+                return ResourceUtil.closeOnError(in, data -> writeToResponse(data, response, request, requestGzipped));
             }
 
         } catch (NumberFormatException | NoSuchElementException ignore){

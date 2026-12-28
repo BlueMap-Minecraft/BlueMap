@@ -25,7 +25,7 @@
 package de.bluecolored.bluemap.common.web.http;
 
 import de.bluecolored.bluemap.core.logger.Logger;
-import de.bluecolored.bluemap.core.util.stream.StreamUtil;
+import de.bluecolored.bluemap.core.util.ResourceUtil;
 
 import java.io.Closeable;
 import java.io.IOException;
@@ -92,7 +92,7 @@ public abstract class Server extends Thread implements Closeable, Runnable {
             SocketChannel channel = serverSocketChannel.accept();
             if (channel == null) return;
 
-            StreamUtil.closeOnError(channel, ch -> {
+            ResourceUtil.closeOnError(channel, ch -> {
                 connections.add(ch);
                 handleConnection(ch);
                 return null;
@@ -104,37 +104,11 @@ public abstract class Server extends Thread implements Closeable, Runnable {
 
     @Override
     public void close() throws IOException {
-        IOException exception = null;
-
-        try {
-            this.selector.close();
-            this.selector.wakeup();
-        } catch (IOException ex) {
-            exception = ex;
-        }
-
-        for (ServerSocketChannel server : this.server) {
-            try {
-                server.close();
-            } catch (IOException ex) {
-                if (exception == null) exception = ex;
-                else exception.addSuppressed(ex);
-            }
-        }
-
-        // close active connections
-        synchronized (this.connections) {
-            for (SocketChannel channel : this.connections) {
-                try {
-                    channel.close();
-                } catch (IOException ex) {
-                    if (exception == null) exception = ex;
-                    else exception.addSuppressed(ex);
-                }
-            }
-        }
-
-        if (exception != null) throw exception;
+        ResourceUtil.closeAll(
+                selector,
+                () -> ResourceUtil.closeAll(server),
+                () -> { synchronized (connections) { ResourceUtil.closeAll(connections); } }
+        );
     }
 
 }

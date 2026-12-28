@@ -99,34 +99,40 @@ public class RoutingRequestHandler implements HttpRequestHandler {
     public HttpResponse handle(HttpRequest request) {
         String path = request.getRawPath();
 
-        // exact routes
-        HttpRequestHandler handler = routes.get(path);
-        if (handler != null) return handler.handle(request);
+        try {
 
-        // pattern routes
-        for (PatternRoute route : patternRoutes) {
-            Matcher matcher = route.pattern().matcher(path);
-            if (!matcher.matches()) continue;
+            // exact routes
+            HttpRequestHandler handler = routes.get(path);
+            if (handler != null) return handler.handle(request);
 
-            try {
-                request.setRawPath(matcher.replaceFirst(route.replacement()));
-            } catch (IllegalArgumentException ex) {
-                Logger.global.logError("Route '%s' produced an invalid path for '%s'".formatted(route.pattern(), path), ex);
-                return new HttpResponse(HttpStatusCode.INTERNAL_SERVER_ERROR);
+            // pattern routes
+            for (PatternRoute route : patternRoutes) {
+                Matcher matcher = route.pattern().matcher(path);
+                if (!matcher.matches()) continue;
+
+                try {
+                    request.setRawPath(matcher.replaceFirst(route.replacement()));
+                } catch (IllegalArgumentException ex) {
+                    Logger.global.logError("Route '%s' produced an invalid path for '%s'".formatted(route.pattern(), path), ex);
+                    return new HttpResponse(HttpStatusCode.INTERNAL_SERVER_ERROR);
+                }
+
+                //noinspection resource
+                return route.handler().handle(request);
             }
 
-            //noinspection resource
-            return route.handler().handle(request);
-        }
+            // mount prefix
+            for (String prefix = path; prefix != null; prefix = parentPath(prefix)) {
+                handler = mounts.get(prefix);
+                if (handler == null) continue;
 
-        // mount prefix
-        for (String prefix = path; prefix != null; prefix = parentPath(prefix)) {
-            handler = mounts.get(prefix);
-            if (handler == null) continue;
+                String remainder = path.substring(prefix.length());
+                request.setRawPath(remainder.isEmpty() ? "/" : remainder);
+                return handler.handle(request);
+            }
 
-            String remainder = path.substring(prefix.length());
-            request.setRawPath(remainder.isEmpty() ? "/" : remainder);
-            return handler.handle(request);
+        } finally {
+            request.setRawPath(path);
         }
 
         return new HttpResponse(HttpStatusCode.NOT_FOUND);

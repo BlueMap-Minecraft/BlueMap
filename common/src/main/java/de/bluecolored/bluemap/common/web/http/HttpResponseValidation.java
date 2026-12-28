@@ -25,15 +25,38 @@
 package de.bluecolored.bluemap.common.web.http;
 
 import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.Nullable;
+
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.Set;
 
 @RequiredArgsConstructor
 public class HttpResponseValidation implements HttpRequestHandler {
+
+    private static final Set<String> NOT_MODIFIED_REMOVED_HEADERS = Set.of(
+            "content-type",
+            "content-encoding",
+            "content-language",
+            "content-length",
+            "content-range",
+            "content-disposition",
+            "transfer-encoding"
+    );
 
     private final HttpRequestHandler handler;
 
     @Override
     public HttpResponse handle(HttpRequest request) {
         HttpResponse response = handler.handle(request);
+
+        if (isNotModified(request, response)) {
+            response.setStatusCode(HttpStatusCode.NOT_MODIFIED);
+            response.clearBody();
+            response.getHeaders().keySet().removeAll(NOT_MODIFIED_REMOVED_HEADERS);
+        }
 
         if ("HEAD".equalsIgnoreCase(request.getMethod())) {
             response.clearBody();
@@ -46,4 +69,55 @@ public class HttpResponseValidation implements HttpRequestHandler {
         return response;
     }
 
+    private boolean isNotModified(HttpRequest request, HttpResponse response) {
+        if (response.getStatusCode() != HttpStatusCode.OK) return false;
+
+        String method = request.getMethod();
+        if (!"GET".equalsIgnoreCase(method) && !"HEAD".equalsIgnoreCase(method)) return false;
+
+        // If-None-Match
+        HttpHeader ifNoneMatch = request.getHeader("If-None-Match");
+        if (ifNoneMatch != null) {
+            if ("*".equals(ifNoneMatch.getValue().trim())) return true;
+
+            HttpHeader eTag = response.getHeader("ETag");
+            if (eTag == null) return false;
+
+            try {
+                ETag responseTag = ETag.of(eTag.getValue());
+                List<ETag> requestTags = ETag.parse(ifNoneMatch.getValue());
+                return requestTags.stream().anyMatch(responseTag::weakCompare);
+            } catch (IllegalArgumentException ex) {
+                return false;
+            }
+        }
+
+        // If-Modified-Since
+        HttpHeader ifModifiedSince = request.getHeader("If-Modified-Since");
+        HttpHeader lastModifiedHeader = response.getHeader("Last-Modified");
+        if (ifModifiedSince != null && lastModifiedHeader != null) {
+            Instant since = parseHttpDate(ifModifiedSince.getValue());
+            if (since == null) return false;
+
+            Instant lastModified = parseHttpDate(lastModifiedHeader.getValue());
+            if (lastModified == null) return false;
+
+            return !lastModified.isAfter(since);
+        }
+
+        return false;
+    }
+
+    private static @Nullable Instant parseHttpDate(String value) {
+        try {
+            return Instant.from(DateTimeFormatter.RFC_1123_DATE_TIME.parse(value.trim()));
+        } catch (DateTimeParseException ex) {
+            return null;
+        }
+    }
+
+    @Override
+    public void close() {
+        handler.close();
+    }
 }

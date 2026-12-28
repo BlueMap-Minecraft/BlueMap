@@ -25,6 +25,7 @@
 package de.bluecolored.bluemap.core.util.stream;
 
 import de.bluecolored.bluemap.core.util.FileHelper;
+import de.bluecolored.bluemap.core.util.ResourceUtil;
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -114,22 +115,10 @@ public class FilepartTransaction implements Closeable {
         if (closed) return;
         closed = true;
 
-        IOException ioException = null;
-
-        try {
-            out.close();
-        } catch (IOException ex) {
-            ioException = ex;
-        }
-
-        try {
-            Files.deleteIfExists(partFile);
-        } catch (IOException ex) {
-            if (ioException == null) ioException = ex;
-            else ioException.addSuppressed(ex);
-        }
-
-        if (ioException != null) throw ioException;
+        ResourceUtil.closeAll(
+                out,
+                () -> Files.deleteIfExists(partFile)
+        );
     }
 
     public static FilepartTransaction create(@NotNull Path file) throws IOException {
@@ -149,7 +138,7 @@ public class FilepartTransaction implements Closeable {
             OutputStream out = tryCreate(filepart);
             if (out == null && deleteIfStale(filepart)) out = tryCreate(filepart);
             if (out != null) {
-                return StreamUtil.onError(
+                return ResourceUtil.onError(
                         out,
                         o -> new FilepartTransaction(folder, file, filepart, transformer.apply(o)),
                         o -> {

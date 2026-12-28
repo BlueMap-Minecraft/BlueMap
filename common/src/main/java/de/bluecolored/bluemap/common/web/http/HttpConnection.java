@@ -24,7 +24,6 @@
  */
 package de.bluecolored.bluemap.common.web.http;
 
-import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.util.stream.LimitExceededException;
 
 import java.io.BufferedInputStream;
@@ -40,12 +39,14 @@ public class HttpConnection implements Runnable {
     private final HttpRequestInputStream requestIn;
     private final HttpResponseOutputStream responseOut;
     private final HttpRequestHandler requestHandler;
+    private final HttpLogger logger;
 
     private boolean responseOpen = false;
 
-    public HttpConnection(Socket socket, HttpRequestHandler requestHandler) throws IOException {
+    public HttpConnection(Socket socket, HttpRequestHandler requestHandler, HttpLogger logger) throws IOException {
         this.socket = socket;
         this.requestHandler = new HttpResponseValidation(requestHandler);
+        this.logger = logger;
 
         this.requestIn = new HttpRequestInputStream(new BufferedInputStream(socket.getInputStream()), socket.getInetAddress());
         this.responseOut = new HttpResponseOutputStream(new BufferedOutputStream(socket.getOutputStream()));
@@ -57,6 +58,7 @@ public class HttpConnection implements Runnable {
                 responseOpen = true;
                 try (HttpRequest request = requestIn.read()) {
                     try (HttpResponse response = requestHandler.handle(request)) {
+                        logger.logExchange(request, response);
                         responseOpen = false;
                         responseOut.write(response);
                     }
@@ -65,7 +67,7 @@ public class HttpConnection implements Runnable {
                 }
             }
         } catch (HttpRequestException e) {
-            Logger.global.logDebug("Rejected invalid HTTP request (" + e.getStatus() + "): " + e.getMessage());
+            logger.logError("Rejected invalid HTTP request (" + e.getStatus() + ")", e);
             sendErrorStatus(e.getStatus());
         } catch (EOFException | SocketTimeoutException ignore) {
             // ignore known exceptions that happen when browsers or us close the connection
@@ -74,17 +76,17 @@ public class HttpConnection implements Runnable {
                     e.getMessage() == null ||
                     !e.getMessage().equals("Broken pipe")
             ) {
-                Logger.global.logDebug("Exception in HttpConnection: " + e);
+                logger.logError("Exception in HttpConnection", e);
             }
         } catch (Exception e) {
-            Logger.global.logDebug("Exception in HttpConnection: " + e);
+            logger.logError("Exception in HttpConnection", e);
         } finally {
             try { socket.shutdownInput(); } catch (IOException _) {}
             try { socket.shutdownOutput(); } catch (IOException _) {}
             try {
                 socket.close();
             } catch (IOException e) {
-                Logger.global.logDebug("Exception closing HttpConnection: " + e);
+                logger.logError("Exception closing HttpConnection", e);
             }
         }
     }

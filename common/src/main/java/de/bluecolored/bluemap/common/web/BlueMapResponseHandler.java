@@ -24,25 +24,23 @@
  */
 package de.bluecolored.bluemap.common.web;
 
-import de.bluecolored.bluemap.common.web.http.HttpRequest;
-import de.bluecolored.bluemap.common.web.http.HttpRequestHandler;
-import de.bluecolored.bluemap.common.web.http.HttpResponse;
-import de.bluecolored.bluemap.common.web.http.HttpStatusCode;
+import de.bluecolored.bluemap.common.web.http.*;
 import de.bluecolored.bluemap.core.BlueMap;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.Setter;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;
 
 @Getter @Setter
-public class BlueMapResponseModifier implements HttpRequestHandler {
+public class BlueMapResponseHandler implements HttpRequestHandler {
 
     private @NonNull HttpRequestHandler delegate;
     private @NonNull String serverName;
     private @NonNull Map<String, String> additionalHeaders;
 
-    public BlueMapResponseModifier(HttpRequestHandler delegate, Map<String, String> additionalHeaders) {
+    public BlueMapResponseHandler(@NotNull HttpRequestHandler delegate, @NotNull Map<String, String> additionalHeaders) {
         this.delegate = delegate;
         this.serverName = "BlueMap/" + BlueMap.VERSION;
         this.additionalHeaders = additionalHeaders;
@@ -68,4 +66,5 @@ public class BlueMapResponseModifier implements HttpRequestHandler {
     public void close() {
         delegate.close();
     }
+
 }

@@ -34,7 +34,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Optional;
 
-import static de.bluecolored.bluemap.core.util.stream.StreamUtil.closeOnError;
+import static de.bluecolored.bluemap.core.util.ResourceUtil.closeOnError;
 
 public class AssetStorageImpl implements AssetStorage {
 

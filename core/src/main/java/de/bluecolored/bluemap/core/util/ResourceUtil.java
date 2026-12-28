@@ -22,14 +22,15 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  */
-package de.bluecolored.bluemap.core.util.stream;
+package de.bluecolored.bluemap.core.util;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.util.Arrays;
 
-public final class StreamUtil {
+public final class ResourceUtil {
 
-    private StreamUtil() {}
+    private ResourceUtil() {}
 
     /**
      * Applies the action to the resource and returns its result.<br>
@@ -56,6 +57,38 @@ public final class StreamUtil {
             }
             throw ex;
         }
+    }
+
+    /**
+     * Closes all given resources in order. Every resource is closed, even if closing a previous one failed.
+     * The first exception is thrown, any further exceptions are added to it as suppressed.
+     */
+    public static void closeAll(Closeable... resources) throws IOException {
+        closeAll(Arrays.asList(resources));
+    }
+
+    /**
+     * Closes all given resources in order. Every resource is closed, even if closing a previous one failed.
+     * The first exception is thrown, any further exceptions are added to it as suppressed.
+     */
+    public static void closeAll(Iterable<? extends Closeable> resources) throws IOException {
+        Throwable first = null;
+
+        for (Closeable closeable : resources) {
+            try {
+                closeable.close();
+            } catch (Throwable t) {
+                if (first == null) first = t;
+                else if (first != t) first.addSuppressed(t);
+            }
+        }
+
+        if (first instanceof IOException e) throw e;
+        if (first instanceof RuntimeException e) throw e;
+        if (first instanceof Error e) throw e;
+
+        //noinspection ConstantValue: sneaky-thrown checked exceptions may end up here
+        if (first != null) throw new IOException(first);
     }
 
     @FunctionalInterface

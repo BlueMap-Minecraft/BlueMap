@@ -24,6 +24,9 @@
  */
 package de.bluecolored.bluemap.core.util.stream;
 
+import de.bluecolored.bluemap.core.util.ResourceUtil;
+
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.OutputStream;
 
@@ -32,10 +35,10 @@ import java.io.OutputStream;
  */
 public class OnCloseOutputStream extends DelegateOutputStream {
 
-    private final AutoCloseable onClose;
+    private final Closeable onClose;
     private boolean closed = false;
 
-    public OnCloseOutputStream(OutputStream out, AutoCloseable onClose) {
+    public OnCloseOutputStream(OutputStream out, Closeable onClose) {
         super(out);
         this.onClose = onClose;
     }
@@ -45,29 +48,10 @@ public class OnCloseOutputStream extends DelegateOutputStream {
         if (closed) return;
         closed = true;
 
-        IOException ioExcetion = null;
-
-        try {
-            super.close();
-        } catch (IOException ex) {
-            ioExcetion = ex;
-        }
-
-        try {
-            onClose.close();
-        } catch (Exception ex) {
-            if (ioExcetion == null) {
-                if (ex instanceof IOException ioEx) {
-                    ioExcetion = ioEx;
-                } else {
-                    ioExcetion = new IOException(ex);
-                }
-            } else {
-                ioExcetion.addSuppressed(ex);
-            }
-        }
-
-        if (ioExcetion != null) throw ioExcetion;
+        ResourceUtil.closeAll(
+                super::close,
+                onClose
+        );
     }
 
 }

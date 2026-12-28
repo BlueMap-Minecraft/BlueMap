@@ -30,7 +30,7 @@ import de.bluecolored.bluemap.core.storage.compression.CompressedInputStream;
 import de.bluecolored.bluemap.core.storage.compression.Compression;
 import de.bluecolored.bluemap.core.util.FileHelper;
 import de.bluecolored.bluemap.core.util.stream.FilepartTransaction;
-import de.bluecolored.bluemap.core.util.stream.StreamUtil;
+import de.bluecolored.bluemap.core.util.ResourceUtil;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.Nullable;
 
@@ -73,7 +73,7 @@ public class FileItemStorage implements ItemStorage {
     private OutputStream writeNonAtomic() throws IOException {
         Path folder = file.toAbsolutePath().normalize().getParent();
         FileHelper.createDirectories(folder);
-        return StreamUtil.closeOnError(
+        return ResourceUtil.closeOnError(
                 Files.newOutputStream(file, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.CREATE),
                 compression::compress
         );

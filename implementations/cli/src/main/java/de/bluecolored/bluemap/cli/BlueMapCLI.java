@@ -40,6 +40,7 @@ import de.bluecolored.bluemap.common.rendermanager.RenderManager;
 import de.bluecolored.bluemap.common.rendermanager.RenderTask;
 import de.bluecolored.bluemap.common.rendermanager.TileUpdateStrategy;
 import de.bluecolored.bluemap.common.web.*;
+import de.bluecolored.bluemap.common.web.http.HttpLogger;
 import de.bluecolored.bluemap.common.web.http.HttpRequestHandler;
 import de.bluecolored.bluemap.common.web.http.HttpServer;
 import de.bluecolored.bluemap.core.BlueMap;
@@ -299,15 +300,14 @@ public class BlueMapCLI {
             ));
         }
 
-        HttpRequestHandler handler = new BlueMapResponseModifier(routingRequestHandler, config.getAdditionalHeaders());
-        handler = new LoggingRequestHandler(
-                handler,
+        HttpRequestHandler handler = new BlueMapResponseHandler(routingRequestHandler, config.getAdditionalHeaders());
+        HttpLogger logger = new WebLogger(
                 config.getLog().getFormat(),
                 Logger.combine(webLoggerList)
         );
 
         try {
-            HttpServer webServer = new HttpServer("BlueMap-Webserver", handler);
+            HttpServer webServer = new HttpServer("BlueMap-Webserver", handler, logger);
             webServer.bind(new InetSocketAddress(
                     config.resolveIp(),
                     config.getPort()

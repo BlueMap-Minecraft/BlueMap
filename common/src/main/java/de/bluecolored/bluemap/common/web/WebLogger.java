@@ -33,26 +33,25 @@ import lombok.Setter;
 
 @Getter @Setter
 @AllArgsConstructor
-public class LoggingRequestHandler implements HttpRequestHandler {
+public class WebLogger implements HttpLogger {
 
-    private @NonNull HttpRequestHandler delegate;
     private @NonNull String format;
     private @NonNull Logger logger;
 
-    public LoggingRequestHandler(HttpRequestHandler delegate) {
-        this(delegate, Logger.global);
+    public WebLogger() {
+        this(Logger.global);
     }
 
-    public LoggingRequestHandler(HttpRequestHandler delegate, Logger logger) {
-        this(delegate, "", logger);
+    public WebLogger(Logger logger) {
+        this("", logger);
     }
 
-    public LoggingRequestHandler(HttpRequestHandler delegate, String format) {
-        this(delegate, format, Logger.global);
+    public WebLogger(String format) {
+        this(format, Logger.global);
     }
 
     @Override
-    public HttpResponse handle(HttpRequest request) {
+    public void logExchange(HttpRequest request, HttpResponse response) {
 
         // gather format parameters from request
         String source = request.getSource().getHostAddress();
@@ -67,9 +66,6 @@ public class LoggingRequestHandler implements HttpRequestHandler {
         String queryString = request.getRawQueryString();
         String address = queryString.isEmpty() ? path : path + "?" + queryString;
         String version = request.getVersion();
-
-        // run request
-        HttpResponse response = delegate.handle(request);
 
         // gather format parameters from response
         HttpStatusCode status = response.getStatusCode();
@@ -93,14 +89,12 @@ public class LoggingRequestHandler implements HttpRequestHandler {
         } else {
             logger.logWarning(log);
         }
-
-        // return the response
-        return response;
     }
 
     @Override
-    public void close() {
-        delegate.close();
+    public void logError(String message) {
+        // use global log for errors
+        Logger.global.logDebug(escapeControlCharacters(message));
     }
 
     private static String escapeControlCharacters(String s) {
