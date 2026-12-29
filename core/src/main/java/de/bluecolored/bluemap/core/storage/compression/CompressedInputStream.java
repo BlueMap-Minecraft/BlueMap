@@ -62,6 +62,18 @@ public class CompressedInputStream extends DelegateInputStream {
     }
 
     /**
+     * Returns a stream with the same data, compressed with the target {@link Compression}.
+     * The data is recompressed on the fly while the returned stream is being read.
+     * Returns this stream if it already uses that compression.
+     * This stream should no longer be used after calling this method, use the returned stream.
+     */
+    public CompressedInputStream recompress(Compression target) throws IOException {
+        if (compression == target) return this;
+        if (target == Compression.NONE) return new CompressedInputStream(decompress());
+        return new CompressedInputStream(new CompressingInputStream(decompress(), target), target);
+    }
+
+    /**
      * Returns the {@link Compression} this InputStream's data is compressed with
      */
     public Compression getCompression() {

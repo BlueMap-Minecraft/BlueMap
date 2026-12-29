@@ -76,6 +76,11 @@ public class FileGridStorage implements GridStorage {
     }
 
     @Override
+    public @Nullable String fingerprint(int x, int z) throws IOException {
+        return cell(x, z).fingerprint();
+    }
+
+    @Override
     public void delete(int x, int z) throws IOException {
         cell(x, z).delete();
     }

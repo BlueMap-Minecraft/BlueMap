@@ -79,6 +79,35 @@ public class HttpRequest implements Closeable, HttpHeaderCarrier {
         return rawQuery == null ? "" : rawQuery;
     }
 
+    public boolean acceptsEncoding(String encoding) {
+        HttpHeader header = getHeader("Accept-Encoding");
+        if (header == null) return false;
+
+        boolean wildcardAccepted = false;
+        for (String value : header.getValues()) {
+            String[] parts = value.split(";");
+            String coding = parts[0].trim();
+
+            if (coding.equalsIgnoreCase(encoding)) return parseQuality(parts, 1) > 0f;
+            if (coding.equals("*")) wildcardAccepted = parseQuality(parts, 1) > 0f;
+        }
+
+        return wildcardAccepted;
+    }
+
+    private static float parseQuality(String[] params, int offset) {
+        for (int i = offset; i < params.length; i++) {
+            String param = params[i].trim();
+            if (param.length() < 2 || !param.regionMatches(true, 0, "q=", 0, 2)) continue;
+            try {
+                return Float.parseFloat(param.substring(2).trim());
+            } catch (NumberFormatException ex) {
+                return 0f;
+            }
+        }
+        return 1f;
+    }
+
     private static URI parse(String rawPath, @Nullable String rawQuery) throws IllegalArgumentException {
         validatePath(rawPath);
         return URI.create(collapseLeadingSlashes(rawPath) + (rawQuery != null ? "?" + rawQuery : ""));

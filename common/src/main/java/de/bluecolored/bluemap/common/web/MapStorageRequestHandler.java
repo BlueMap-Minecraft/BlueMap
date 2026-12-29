@@ -28,6 +28,7 @@ import de.bluecolored.bluemap.api.ContentTypeRegistry;
 import de.bluecolored.bluemap.common.web.http.*;
 import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.storage.GridStorage;
+import de.bluecolored.bluemap.core.storage.ItemStorage;
 import de.bluecolored.bluemap.core.storage.MapStorage;
 import de.bluecolored.bluemap.core.storage.compression.CompressedInputStream;
 import de.bluecolored.bluemap.core.storage.compression.Compression;
@@ -36,8 +37,9 @@ import lombok.Getter;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import org.jetbrains.annotations.Nullable;
 
-import java.io.*;
+import java.io.IOException;
 import java.util.NoSuchElementException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -54,122 +56,78 @@ public class MapStorageRequestHandler extends HttpGetHandler {
     public HttpResponse handleGet(HttpRequest request) {
         String path = request.getPath();
 
-        //normalize path
+        // normalize path
         if (path.startsWith("/")) path = path.substring(1);
         if (path.endsWith("/")) path = path.substring(0, path.length() - 1);
 
-        //provide compressed if requested
-        boolean requestGzipped = path.endsWith(".gz");
-        if (requestGzipped) path = path.substring(0, path.length() - 3);
+        // a ".gz" suffix requests the item as a gzip-file, instead of using a content-encoding
+        boolean asGzipFile = path.endsWith(".gz");
+        if (asGzipFile) path = path.substring(0, path.length() - 3);
+
+        String contentType = ContentTypeRegistry.fromFileName(path);
 
         try {
-
-            // provide map-tiles
             Matcher tileMatcher = TILE_PATTERN.matcher(path);
-            if (tileMatcher.matches()) {
-                int lod = Integer.parseInt(tileMatcher.group(1));
-                int x = Integer.parseInt(tileMatcher.group(2).replace("/", ""));
-                int z = Integer.parseInt(tileMatcher.group(3).replace("/", ""));
+            boolean isTile = tileMatcher.matches();
 
-                GridStorage gridStorage = lod == 0 ? mapStorage.hiresTiles() : mapStorage.lowresTiles(lod);
-                CompressedInputStream in = gridStorage.read(x, z);
-                if (in == null) return new HttpResponse(HttpStatusCode.NO_CONTENT);
+            ItemStorage item = isTile ? findTile(tileMatcher) : findMetaItem(path);
+            if (item == null) return new HttpResponse(HttpStatusCode.NOT_FOUND);
 
+            // get the fingerprint before reading, so a concurrent write can't pair old data with a new fingerprint
+            String fingerprint = item.fingerprint();
+            CompressedInputStream data = item.read();
+            if (data == null) return new HttpResponse(isTile ? HttpStatusCode.NO_CONTENT : HttpStatusCode.NOT_FOUND);
+
+            return ResourceUtil.closeOnError(data, in -> {
                 HttpResponse response = new HttpResponse(HttpStatusCode.OK);
-                if (lod == 0) response.setHeader("Content-Type", "application/octet-stream");
-                else response.setHeader("Content-Type", "image/png");
+                response.setHeader("Content-Type", contentType);
+                response.setHeader("Vary", "Accept-Encoding");
+                if (fingerprint != null) response.setHeader("ETag", new ETag(fingerprint, true).toString());
 
-                return ResourceUtil.closeOnError(in, data -> writeToResponse(data, response, request, requestGzipped));
-            }
+                if (asGzipFile) {
+                    response.setBody(in.recompress(Compression.GZIP));
+                } else {
+                    Compression encoding = selectEncoding(request, in.getCompression(), contentType);
+                    if (encoding != Compression.NONE) response.setHeader("Content-Encoding", encoding.getId());
+                    response.setBody(in.recompress(encoding));
+                }
 
-            // provide meta-data
-            CompressedInputStream in = switch (path) {
-                case "settings.json" -> mapStorage.settings().read();
-                case "textures.json" -> mapStorage.textures().read();
-                case "live/markers.json" -> mapStorage.markers().read();
-                case "live/players.json" -> mapStorage.players().read();
-                default -> path.startsWith("assets/") ? mapStorage.asset(path.substring(7)).read() : null;
-            };
-            if (in != null){
-                HttpResponse response = new HttpResponse(HttpStatusCode.OK);
-                response.setHeader("Content-Type", ContentTypeRegistry.fromFileName(path));
-                return ResourceUtil.closeOnError(in, data -> writeToResponse(data, response, request, requestGzipped));
-            }
-
-        } catch (NumberFormatException | NoSuchElementException ignore){
+                return response;
+            });
+        } catch (NumberFormatException | NoSuchElementException ignore) {
+            return new HttpResponse(HttpStatusCode.NOT_FOUND);
         } catch (IOException ex) {
             Logger.global.logError("Failed to read map-tile for web-request.", ex);
             return new HttpResponse(HttpStatusCode.INTERNAL_SERVER_ERROR);
         }
-
-        return new HttpResponse(HttpStatusCode.NOT_FOUND);
     }
 
-    private static HttpResponse writeToResponse(CompressedInputStream data, HttpResponse response, HttpRequest request, boolean requestGzipped) throws IOException {
-        Compression compression = data.getCompression();
-        if (!requestGzipped) {
-            if (
-                    compression != Compression.NONE && acceptsEncoding(request, compression.getId())
-            ) {
-                response.setHeader("Content-Encoding", compression.getId());
-                response.setBody(data);
-            } else if (
-                    compression != Compression.GZIP &&
-                    !response.hasHeaderValue("Content-Type", "image/png") &&
-                    acceptsEncoding(request, Compression.GZIP.getId())
-            ) {
-                response.setHeader("Content-Encoding", Compression.GZIP.getId());
-                ByteArrayOutputStream byteOut = new ByteArrayOutputStream();
-                try (InputStream in = data.decompress(); OutputStream os = Compression.GZIP.compress(byteOut)) {
-                    in.transferTo(os);
-                }
-                byte[] compressedData = byteOut.toByteArray();
-                response.setBody(new ByteArrayInputStream(compressedData));
-            } else {
-                response.setBody(data.decompress());
-            }
-        } else {
-            if (compression == Compression.GZIP) {
-                response.setBody(data);
-            } else {
-                ByteArrayOutputStream byteOut = new ByteArrayOutputStream();
-                try (InputStream in = data.decompress(); OutputStream os = Compression.GZIP.compress(byteOut)) {
-                    in.transferTo(os);
-                }
-                byte[] compressedData = byteOut.toByteArray();
-                response.setBody(new ByteArrayInputStream(compressedData));
-            }
-        }
-        return response;
+    private ItemStorage findTile(Matcher tileMatcher) {
+        int lod = Integer.parseInt(tileMatcher.group(1));
+        int x = Integer.parseInt(tileMatcher.group(2).replace("/", ""));
+        int z = Integer.parseInt(tileMatcher.group(3).replace("/", ""));
+
+        GridStorage tiles = lod == 0 ? mapStorage.hiresTiles() : mapStorage.lowresTiles(lod);
+        return tiles.cell(x, z);
     }
 
-    private static boolean acceptsEncoding(HttpHeaderCarrier headerCarrier, String encoding) {
-        HttpHeader header = headerCarrier.getHeader("Accept-Encoding");
-        if (header == null) return false;
-
-        boolean wildcardAccepted = false;
-        for (String value : header.getValues()) {
-            String[] parts = value.split(";");
-            String coding = parts[0].trim();
-
-            if (coding.equalsIgnoreCase(encoding)) return parseQuality(parts, 1) > 0f;
-            if (coding.equals("*")) wildcardAccepted = parseQuality(parts, 1) > 0f;
-        }
-
-        return wildcardAccepted;
+    private @Nullable ItemStorage findMetaItem(String path) {
+        return switch (path) {
+            case "settings.json" -> mapStorage.settings();
+            case "textures.json" -> mapStorage.textures();
+            case "live/markers.json" -> mapStorage.markers();
+            case "live/players.json" -> mapStorage.players();
+            default -> path.startsWith("assets/") ? mapStorage.asset(path.substring(7)) : null;
+        };
     }
 
-    private static float parseQuality(String[] params, int offset) {
-        for (int i = offset; i < params.length; i++) {
-            String param = params[i].trim();
-            if (param.length() < 2 || !param.regionMatches(true, 0, "q=", 0, 2)) continue;
-            try {
-                return Float.parseFloat(param.substring(2).trim());
-            } catch (NumberFormatException ex) {
-                return 0f;
-            }
-        }
-        return 1f;
+    private static Compression selectEncoding(HttpRequest request, Compression storedEncoding, String contentType) {
+        if (storedEncoding != Compression.NONE && request.acceptsEncoding(storedEncoding.getId())) return storedEncoding;
+
+        // png's are already compressed
+        if (!contentType.equals("image/png") && request.acceptsEncoding(Compression.GZIP.getId())) return Compression.GZIP;
+
+        return Compression.NONE;
     }
 
 }

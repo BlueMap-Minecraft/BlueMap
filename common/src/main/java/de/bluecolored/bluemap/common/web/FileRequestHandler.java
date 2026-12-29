@@ -110,9 +110,7 @@ public class FileRequestHandler extends HttpGetHandler {
         HttpResponse response = new HttpResponse(HttpStatusCode.OK);
         long lastModified = Files.getLastModifiedTime(filePath).to(TimeUnit.MILLISECONDS);
         ETag eTag = new ETag(
-                Long.toHexString(Files.size(filePath)) +
-                Integer.toHexString(filePath.hashCode()) +
-                Long.toHexString(lastModified),
+                Long.toHexString(Files.size(filePath)) + "-" + Long.toHexString(lastModified),
                 true
         );
         response.setHeader("ETag", eTag.toString());

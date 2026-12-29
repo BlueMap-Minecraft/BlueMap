@@ -41,6 +41,7 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 
 @RequiredArgsConstructor
 public class FileItemStorage implements ItemStorage {
@@ -84,6 +85,17 @@ public class FileItemStorage implements ItemStorage {
         if (!Files.exists(file)) return null;
         try {
             return new CompressedInputStream(Files.newInputStream(file), compression);
+        } catch (FileNotFoundException | NoSuchFileException ex) {
+            return null;
+        }
+    }
+
+    @Override
+    public @Nullable String fingerprint() throws IOException {
+        if (!Files.exists(file)) return null;
+        try {
+            BasicFileAttributes attributes = Files.readAttributes(file, BasicFileAttributes.class);
+            return Long.toHexString(attributes.size()) + "-" + Long.toHexString(attributes.lastModifiedTime().toMillis());
         } catch (FileNotFoundException | NoSuchFileException ex) {
             return null;
         }

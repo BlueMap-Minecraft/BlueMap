@@ -75,6 +75,16 @@ public interface ItemStorage {
     @Nullable CompressedInputStream read() throws IOException;
 
     /**
+     * Returns a {@link String} that represents the version of the data. The string is expected to change whenever the
+     * data in this storage changes. However, it's not guaranteed to stay equal if the storage is being rewritten with
+     * the same data.
+     * Returns {@code null} if the storage item doesn't exist or a fingerprint is not supported by the storage.
+     */
+    default @Nullable String fingerprint() throws IOException {
+        return null;
+    }
+
+    /**
      * Deletes the item from this storage
      */
     void delete() throws IOException;

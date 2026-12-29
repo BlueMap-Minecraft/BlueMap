@@ -57,9 +57,10 @@ public class HttpResponseOutputStream implements Closeable {
 
         // body
         if (streamWriter != null) {
-            try (ChunkedOutputStream chunkedOut = new ChunkedOutputStream(outputStream)){
-                streamWriter.write(chunkedOut);
-            }
+            // no try-with-resources to not close on errors: the missing terminating chunk signals an incomplete body
+            ChunkedOutputStream chunkedOut = new ChunkedOutputStream(outputStream);
+            streamWriter.write(chunkedOut);
+            chunkedOut.close();
         }
 
         outputStream.flush();
