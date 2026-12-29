@@ -881,11 +881,15 @@ export class BlueMapApp {
         link.click();
 
         if (this.appState.screenshot.clipboard) {
-            this.mapViewer.renderer.domElement.toBlob(blob => {
-                // eslint-disable-next-line no-undef
-                navigator.clipboard.write([new ClipboardItem({ ['image/png']: blob })]).catch(e => {
-                    alert(this.events, "Failed to copy screenshot to clipboard: " + e, "error");
-                });
+            // eslint-disable-next-line no-undef
+            navigator.clipboard.write([new ClipboardItem({
+                'image/png': new Promise((resolve, reject) => {
+                    this.mapViewer.renderer.domElement.toBlob(blob => {
+                        blob ? resolve(blob) : reject(new Error("Failed to encode screenshot"));
+                    });
+                })
+            })]).catch(e => {
+                alert(this.events, "Failed to copy screenshot to clipboard: " + e, "error");
             });
         }
     }
