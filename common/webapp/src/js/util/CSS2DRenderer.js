@@ -23,6 +23,8 @@ class CSS2DObject extends Object3D {
 
         this.element.style.position = 'absolute';
 
+        this.element.style.willChange = 'transform';
+
         this.anchor = new Vector2();
 
         this.events = null;
