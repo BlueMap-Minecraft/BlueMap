@@ -31,10 +31,14 @@ import java.util.concurrent.TimeUnit;
 
 public class Caches {
 
+    private static final Scheduler BLUEMAP_SCHEDULER = Scheduler.forScheduledExecutorService(BlueMap.SCHEDULER);
+    private static final Scheduler BLUEMAP_THREAD_POOL_SCHEDULER = (_, command, delay, unit) ->
+            BLUEMAP_SCHEDULER.schedule(BlueMap.THREAD_POOL, command, delay, unit);
+
     public static Caffeine<Object, Object> with() {
         return Caffeine.newBuilder()
-                .executor(BlueMap.THREAD_POOL)
-                .scheduler(Scheduler.forScheduledExecutorService(BlueMap.SCHEDULER))
+                .executor(Runnable::run)
+                .scheduler(BLUEMAP_THREAD_POOL_SCHEDULER)
                 .recordStats();
     }
 
