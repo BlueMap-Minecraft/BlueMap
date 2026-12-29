@@ -6,7 +6,7 @@ plugins {
 }
 
 val supportedMinecraftVersions = listOf(
-    "26.4"
+    "26.4", "26.4.1"
 )
 
 val minecraftVersion = supportedMinecraftVersions.first()
