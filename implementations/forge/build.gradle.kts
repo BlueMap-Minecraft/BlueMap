@@ -7,13 +7,11 @@ plugins {
 }
 
 val supportedMinecraftVersions = listOf(
-    "26.1", "26.1.1", "26.1.2",
-    "26.2",
-    "26.3"
+    "26.4", "26.4.1"
 )
 
 val minecraftVersion = supportedMinecraftVersions.first()
-val forgeVersion = "62.0.1"
+val forgeVersion = "67.0.8"
 
 val shadowInclude: Configuration = configurations.create("shadowInclude")
 configurations.api.get().extendsFrom(shadowInclude)
@@ -32,7 +30,7 @@ dependencies {
     }
 
     implementation ( minecraft.dependency("net.minecraftforge:forge:$minecraftVersion-$forgeVersion") )
-    annotationProcessor ( "net.minecraftforge:eventbus-validator:7.0.1" )
+    annotationProcessor ( "net.minecraftforge:eventbus-validator:7.0.6" )
 
     shadowInclude ( libs.bluecommands.brigadier ) {
         exclude ( group = "com.mojang", module = "brigadier" )

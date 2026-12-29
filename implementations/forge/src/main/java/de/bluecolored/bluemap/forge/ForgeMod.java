@@ -48,7 +48,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent.ServerTickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent;
@@ -56,6 +55,7 @@ import net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.bus.BusGroup;
 import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
 import net.minecraftforge.fml.IExtensionPoint;
 import net.minecraftforge.fml.common.Mod;
@@ -63,6 +63,7 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.apache.logging.log4j.LogManager;
 
 import java.io.IOException;
+import java.lang.invoke.MethodHandles;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -95,8 +96,8 @@ public class ForgeMod implements Server {
                 .maximumSize(1000)
                 .build(ForgeWorld::new);
 
-        MinecraftForge.EVENT_BUS.register(this);
-        MinecraftForge.EVENT_BUS.register(this.eventForwarder);
+        BusGroup.DEFAULT.register(MethodHandles.lookup(), this);
+        BusGroup.DEFAULT.register(MethodHandles.lookup(), this.eventForwarder);
 
         //Make sure the mod being absent on the other network side does not cause the client to display the server as incompatible
         context.registerExtensionPoint(
@@ -119,7 +120,7 @@ public class ForgeMod implements Server {
         BrigadierBridge.createCommandNodes(
                 Commands.create(pluginInstance),
                 new BrigadierExecutionHandler(pluginInstance),
-                (CommandSourceStack forgeSource) -> new ForgeCommandSource(this, forgeSource)
+                new ForgeBrigadierAdapter((CommandSourceStack forgeSource) -> new ForgeCommandSource(this, forgeSource))
         ).forEach(event.getDispatcher().getRoot()::addChild);
     }
 
