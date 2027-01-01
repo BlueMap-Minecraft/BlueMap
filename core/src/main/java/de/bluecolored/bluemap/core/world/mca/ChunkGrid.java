@@ -90,7 +90,13 @@ public class ChunkGrid<T> {
     }
 
     private Region<T> getRegion(Vector2i pos) {
-        return regionCache.get(pos);
+        Region<T> region = regionCache.get(pos);
+        if (!region.exists()) {
+            // the region-file might have been created since, possibly with a different region-type
+            regionCache.invalidate(pos);
+            region = regionCache.get(pos);
+        }
+        return region;
     }
 
     public void preloadRegionChunks(int x, int z, Predicate<Vector2i> chunkFilter) {
